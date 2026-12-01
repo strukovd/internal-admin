@@ -252,8 +252,8 @@ function validateForm() {
 	if(form.value.value === '' || Number(form.value.value) < 0) nextErrors.value = 'Укажите значение';
 	if(!form.value.type) nextErrors.type = 'Выберите тип';
 	if(!form.value.date) nextErrors.date = 'Укажите дату';
-	if(form.value.nds === '' || Number(form.value.nds) < 0) nextErrors.nds = 'Укажите НДС';
-	if(form.value.nsp === '' || Number(form.value.nsp) < 0) nextErrors.nsp = 'Укажите НСП';
+	if(Number(form.value.nds) < 0) nextErrors.nds = 'НДС не может быть отрицательным';
+	if(Number(form.value.nsp) < 0) nextErrors.nsp = 'НСП не может быть отрицательным';
 
 	errors.value = nextErrors;
 	return Object.keys(nextErrors).length === 0;
@@ -265,8 +265,8 @@ function normalizeForm() {
 		type: form.value.type as TariffType,
 		date: form.value.date,
 		...(form.value.officeId !== noOfficeKey ? { officeId: form.value.officeId } : {}),
-		nds: Number(form.value.nds),
-		nsp: Number(form.value.nsp),
+		nds: form.value.nds === '' ? null : Number(form.value.nds),
+		nsp: form.value.nsp === '' ? null : Number(form.value.nsp),
 	};
 }
 
