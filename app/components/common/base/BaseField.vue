@@ -110,6 +110,23 @@ defineProps<{
 					}
 				}
 
+				&.clearable {
+					cursor: pointer;
+					transition: color 250ms ease;
+
+					&:hover {
+						color: red;
+					}
+				}
+
+				&.arrow {
+					transition: transform 150ms ease;
+
+					&.opened {
+						transform: rotate(180deg);
+					}
+				}
+
 				&.loading {
 					animation: base-field-spin 900ms linear infinite;
 				}

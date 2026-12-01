@@ -5,15 +5,18 @@
 		<li
 			v-for="(item, index) of items"
 			:key="item[fieldKey]"
-			:class="['bd-item', { active: activeIndex === index, selected: index === selectedIndex }]"
+			:class="['bd-item', { active: activeIndex === index, selected: isSelected(item) }]"
 			@click="emit('select', item)"
 			@mousemove="activeIndex = index"
 		>
 			<BaseIcon v-if="item.icon" class="bd-icon" :name="item.icon" size="1.3em"/>
 			<div class="bd-content">
-				<slot name="item" :item="item">{{ item[fieldValue] }}</slot>
+				<slot name="item" :item="item">
+					{{ item[fieldValue] }}
+					<span v-if="showKey" class="bd-key">{{ item[fieldKey] }}</span>
+				</slot>
 			</div>
-			<BaseIcon v-if="index === selectedIndex" class="bd-check" name="mdi-check" size="1.2em"/>
+			<BaseIcon v-if="isSelected(item)" class="bd-check" name="mdi-check" size="1.2em"/>
 		</li>
 		<li v-if="!items.length" class="bd-empty">{{ loading ? 'Загрузка...' : emptyText }}</li>
 	</ul>
@@ -29,9 +32,11 @@ import BaseIcon from './BaseIcon.vue';
  */
 const props = withDefaults(defineProps<{
 	items: any[];
-	selectedKey?: string | number | null;
+	/** Ключ выбранного пункта или массив ключей */
+	selectedKey?: string | number | null | any[];
 	fieldKey?: string;
 	fieldValue?: string;
+	showKey?: boolean;
 	loading?: boolean;
 	emptyText?: string;
 }>(), {
@@ -46,14 +51,18 @@ const emit = defineEmits<{
 
 const listEl = ref<HTMLElement | null>(null);
 const activeIndex = ref(0);
-const selectedIndex = computed(() => props.items.findIndex(item => String(item[props.fieldKey]) === String(props.selectedKey)));
+const selectedKeys = computed(() => [props.selectedKey].flat().map(String));
 
 // Следим за ключами, а не за массивом: items часто передают литералом, и ссылка меняется при каждом рендере
 watch(() => props.items.map(item => item[props.fieldKey]).join('|'), () => {
-	activeIndex.value = Math.max(selectedIndex.value, 0);
+	activeIndex.value = Math.max(props.items.findIndex(isSelected), 0);
 }, { immediate: true });
 
 onMounted(scrollToActive);
+
+function isSelected(item: any) {
+	return selectedKeys.value.includes(String(item[props.fieldKey]));
+}
 
 function scrollToActive() {
 	listEl.value?.children[activeIndex.value]?.scrollIntoView({ block: 'nearest' });
@@ -114,6 +123,11 @@ defineExpose({ onKeydown });
 			flex: 1 1 auto;
 			min-width: 0;
 			overflow-wrap: anywhere;
+
+			.bd-key {
+				margin-left: .3em;
+				opacity: .4;
+			}
 		}
 
 		.bd-check {
