@@ -6,7 +6,7 @@
 		- [+] autofocus
 		- [+] error
 		- [+] disabled
-		- [⚠️] readonly
+		- [+] readonly
 		- [+] button - отправка по кнопке
 		- [+] appendIcon
 		- [+] prependIcon
@@ -15,7 +15,7 @@
 		- [+] name
 		- [+] mask - #-цифра, A-буква, *-любой символ +996(###)###-###
 		- [+] password - маскирование пароля
-		- [⚠️] autocomplete - сделать через inheritAttrs: false + v-bind="$attrs"
+		- [+] autocomplete - автозаполнение браузера: off, username, current-password, new-password
 		- [-] clearable - очистка поля
 		- [-] counter - счетчик символов
 
@@ -27,7 +27,7 @@
 		⚠️ Composition API
 		⚠️ maksed -> hidden\password или другое, что бы не путать с маской ввода
 		-->
-		<input class="bf-input" :name="name" :type="type === 'password' ? (masked ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :disabled="disabled" :value="valueProxy" @input="onInput"/>
+		<input class="bf-input" :name="name" :type="type === 'password' ? (masked ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :autocomplete="autocomplete" :disabled="disabled" :readonly="readonly" :value="valueProxy" @input="onInput"/>
 
 		<template #append>
 			<BaseIcon v-if="type === 'password'" class="bf-icon action" size="1.4em" :name="masked ? 'mdi-eye-off' : 'mdi-eye'" @click="masked = !masked"/>
@@ -62,6 +62,9 @@ export default defineComponent({
 		prependIcon: String,
 		appendIcon: String,
 		autofocus: Boolean,
+		autocomplete: String,
+		disabled: Boolean,
+		readonly: Boolean,
 		placeholder: String,
 		type: {
 			type: String as () => 'text' | 'password' | 'color'
@@ -70,7 +73,6 @@ export default defineComponent({
 				| 'time' | 'url' | 'week' | 'email' | 'number',
 			default: 'text'
 		},
-		// autocomplete: { type: String, default: 'off' }, // TODO:
 		button: String,
 		error: String as () => string | null | undefined,
 		mask: String // пример: "+996 (###) ## ## ##" (# — цифра, A — буква, * — любой символ)
