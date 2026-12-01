@@ -1,55 +1,57 @@
 <template>
-	<div class="base-text-box" :class="{ 'invalid': error }" @keydown.enter="onSubmit" >
+	<BaseField class="base-text-box" :label="label" :error="error" :prependIcon="prependIcon" :disabled="disabled" @keydown.enter="onSubmit">
 		<!-- FEATURES
 		- [+] label
 		- [+] placeholder
 		- [+] autofocus
 		- [+] error
 		- [+] disabled
-		- [+] readonly
-		- [+] button
+		- [⚠️] readonly
+		- [+] button - отправка по кнопке
 		- [+] appendIcon
 		- [+] prependIcon
-		- [+] type
-		- [+] value
+		- [+] type - прокидывает в input
+		- [+] value - передача значения снаружи (v-model)
 		- [+] name
-		- [+] mask
-	
-			safari
-		-->
-		<label>
-			<div class="text-box-wrapper">
-				<header class="header" style="display:flex; align-items:start; padding-right:1em;">
-					<div v-if="label" class="caption-container" style="flex:auto 1 1;">
-						<span class="caption">{{ label }}</span>
-					</div>
-					<div v-if="error" class="error-container" style="display:flex; gap:.2em; justify-content:flex-end; font-size:14px; color:red; opacity:.6; line-height:1.4em;">
-						<!-- <BaseIcon name="mdi-alert-decagram" size="1.2em"/> -->
-						<span class="error-message">{{ error }}</span>
-					</div>
-				</header>
+		- [+] mask - #-цифра, A-буква, *-любой символ +996(###)###-###
+		- [+] password - маскирование пароля
+		- [⚠️] autocomplete - сделать через inheritAttrs: false + v-bind="$attrs"
+		- [-] clearable - очистка поля
+		- [-] counter - счетчик символов
 
-				<div class="text-box-area">
-					<BaseIcon v-if="prependIcon" class="prepend-icon" size="1.4em" :name="prependIcon"/>
-					<input :name="name" :type="type === 'password' ? (masked ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :value="valueProxy" @input="onInput"/>
-					<BaseIcon @click="masked = !masked" v-if="type === 'password'" class="append-icon" size="1.4em" :name="masked ? 'mdi-eye-off' : 'mdi-eye'"/>
-					<BaseIcon v-else-if="appendIcon" class="append-icon" size="1.4em" :name="appendIcon"/>
-					<BaseButton v-if="button" @click="onSubmit" variant="secondary">{{ button }}</BaseButton>
-				</div>
-			</div>
-		</label>
-	</div>
+		❌ При удалении с середины, удаляет один символ правильно (из середины), но потом курсор скачет в конец
+			лечится блоком с selectionStart / setSelectionRange
+		⚠️ Нет обработки маски с внешнего значения (initial value)
+
+		⚠️ в safari - не проверял
+		⚠️ Composition API
+		⚠️ maksed -> hidden\password или другое, что бы не путать с маской ввода
+		-->
+		<input class="bf-input" :name="name" :type="type === 'password' ? (masked ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :disabled="disabled" :value="valueProxy" @input="onInput"/>
+
+		<template #append>
+			<BaseIcon v-if="type === 'password'" class="bf-icon action" size="1.4em" :name="masked ? 'mdi-eye-off' : 'mdi-eye'" @click="masked = !masked"/>
+			<BaseIcon v-else-if="appendIcon" class="bf-icon" size="1.4em" :name="appendIcon"/>
+			<BaseButton v-if="button" @click="onSubmit" variant="secondary">{{ button }}</BaseButton>
+		</template>
+	</BaseField>
 </template>
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
+import BaseField from '~/components/common/base/BaseField.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
+const MASK_TOKENS: Record<string, RegExp> = {
+	'#': /\d/,
+	'A': /[a-zA-Z]/,
+	'*': /./
+};
 
 export default defineComponent({
 	// TODO: добавить .lazy директиву
 	name: 'BaseTextBox',
-	components: { BaseButton, BaseIcon },
+	components: { BaseButton, BaseField, BaseIcon },
 	emits: ['update:modelValue', 'submit'],
 	props: {
 		modelValue: {
@@ -68,6 +70,7 @@ export default defineComponent({
 				| 'time' | 'url' | 'week' | 'email' | 'number',
 			default: 'text'
 		},
+		// autocomplete: { type: String, default: 'off' }, // TODO:
 		button: String,
 		error: String as () => string | null | undefined,
 		mask: String // пример: "+996 (###) ## ## ##" (# — цифра, A — буква, * — любой символ)
@@ -75,7 +78,7 @@ export default defineComponent({
 	data() {
 		return {
 			innerValue: (this.modelValue ?? '') as string | number,
-			masked: false
+			masked: false,
 		};
 	},
 	computed: {
@@ -103,24 +106,15 @@ export default defineComponent({
 			let inputIndex = 0;
 
 			while (maskIndex < mask.length && inputIndex < input.length) {
-				const maskChar = mask[maskIndex];
-				const inputChar: string = input[inputIndex]!;
+				const maskChar = mask[maskIndex]!;
+				const inputChar = input[inputIndex]!;
+				const tokenRegex = MASK_TOKENS[maskChar];
 
-				if (maskChar === '#') {
-					if (/\d/.test(inputChar)) {
+				if(tokenRegex) {
+					if (tokenRegex.test(inputChar)) {
 						maskedValue += inputChar;
 						maskIndex++;
 					}
-					inputIndex++;
-				} else if (maskChar === 'A') {
-					if (/[a-zA-Z]/.test(inputChar)) {
-						maskedValue += inputChar;
-						maskIndex++;
-					}
-					inputIndex++;
-				} else if (maskChar === '*') {
-					maskedValue += inputChar;
-					maskIndex++;
 					inputIndex++;
 				} else {
 					maskedValue += maskChar; // Статический символ маски (скобки, пробелы и т.п.)
@@ -161,69 +155,3 @@ export default defineComponent({
 	}
 	});
 </script>
-
-<style lang="scss">
-.base-text-box {
-	.text-box-wrapper {
-		// margin: 0 0 .6em 0;
-
-		.caption {
-			font-size: 14px;
-			opacity: .6;
-			line-height: 1.4em;
-			margin-bottom: .4em;
-		}
-
-		.text-box-area {
-			display: flex;
-			align-items: center;
-			white-space: nowrap;
-			text-wrap: nowrap;
-			font-size: 16px;
-			background: #FFFFFF;
-			border-radius: 7px;
-			border: 1px solid #d4d4d4;
-			line-height: 1.4em;
-			font-weight: 500;
-			box-shadow: none;
-			padding: .2em .4em .2em .6em;
-
-			.append-icon, .prepend-icon {
-				color: #a3a3a3;
-			}
-
-			&:focus-within {
-				border-color: #2563ea80;
-				box-shadow: 0 0 0 2px #2563ea80;
-			}
-
-			& > input {
-				flex: auto 1 0;
-				color: inherit;
-				outline: none;
-				font-size: 16px;
-				box-sizing: border-box;
-				background: transparent;
-				// padding:.5em .7em;
-				padding: 0.4em .4em;
-				border-style: none;
-
-				&::placeholder {
-					color: #95a3b8;
-					font-weight: 300;
-					opacity: .6;
-				}
-			}
-		}
-
-	}
-
-	&.invalid {
-		.text-box-area {
-			border-color: red;
-			border-style: dashed;
-			color: red;
-		}
-	}
-}
-</style>
