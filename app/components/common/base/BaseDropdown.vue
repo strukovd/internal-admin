@@ -1,6 +1,7 @@
 <template>
 	<!-- mousedown.prevent: клик и прокрутка списка не забирают фокус у input -->
-	<ul ref="listEl" class="base-dropdown" @mousedown.prevent>
+	<!-- tabindex="-1": иначе Chrome по Tab ставит фокус на список с прокруткой -->
+	<ul ref="listEl" class="base-dropdown" tabindex="-1" @mousedown.prevent>
 		<li
 			v-for="(item, index) of items"
 			:key="item[fieldKey]"
