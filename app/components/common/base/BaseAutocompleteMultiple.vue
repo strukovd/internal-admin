@@ -25,7 +25,7 @@
 		<template #append>
 			<BaseIcon v-if="loading" class="bf-icon loading" name="mdi-loading" size="1.4em"/>
 			<BaseIcon v-else-if="clearable && !disabled && selected.length" class="bf-icon clearable" name="mdi-close" @mousedown.prevent @click.prevent.stop="update([])"/>
-			<BaseIcon :class="['bf-icon', 'arrow', { opened }]" :name="appendIcon ?? 'mdi-menu-down'" size="1.4em"/>
+			<BaseIcon :class="['bf-icon', 'bam-arrow', { opened }]" :name="appendIcon ?? 'mdi-menu-down'" size="1.4em"/>
 		</template>
 
 		<template #dropdown>
@@ -45,7 +45,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { AutocompleteProps } from './BaseAutocompleteSingle.vue';
+import type { AutocompleteProps } from './BaseAutocomplete.vue';
 import BaseDropdown from './BaseDropdown.vue';
 import BaseField from './BaseField.vue';
 import BaseIcon from './BaseIcon.vue';
@@ -108,8 +108,9 @@ function close() {
 
 function onKeydown(event: KeyboardEvent) {
 	if(event.key === 'Backspace' && !search.value) {
+		// Backspace убирает последнее значение, Ctrl+Backspace - все.
 		// repeat: зажатый Backspace стирает поиск, но не выбранные значения
-		if(selected.value.length && !event.repeat) remove(selected.value.at(-1)!.value);
+		if(selected.value.length && !event.repeat) update(event.ctrlKey ? [] : selected.value.map(entry => entry.value).slice(0, -1));
 	}
 	else if(opened.value) {
 		if(event.key === 'Escape') {
@@ -168,6 +169,14 @@ function onKeydown(event: KeyboardEvent) {
 				.bf-input {
 					flex: 1 1 4em;
 					width: 4em;
+				}
+			}
+
+			.bam-arrow {
+				transition: transform 150ms ease;
+
+				&.opened {
+					transform: rotate(180deg);
 				}
 			}
 		}

@@ -19,7 +19,7 @@
 		<template #append>
 			<BaseIcon v-if="loading" class="bf-icon loading" name="mdi-loading" size="1.4em"/>
 			<BaseIcon v-else-if="clearable && !disabled && displayValue" class="bf-icon clearable" name="mdi-close" @mousedown.prevent @click.prevent.stop="clear"/>
-			<BaseIcon :class="['bf-icon', 'arrow', { opened }]" :name="appendIcon ?? 'mdi-menu-down'" size="1.4em"/>
+			<BaseIcon :class="['bf-icon', 'bas-arrow', { opened }]" :name="appendIcon ?? 'mdi-menu-down'" size="1.4em"/>
 		</template>
 
 		<template #dropdown>
@@ -39,28 +39,10 @@
 </template>
 
 <script lang="ts" setup>
+import type { AutocompleteProps } from './BaseAutocomplete.vue';
 import BaseDropdown from './BaseDropdown.vue';
 import BaseField from './BaseField.vue';
 import BaseIcon from './BaseIcon.vue';
-
-/** Общие пропсы BaseAutocomplete, Single и Multiple */
-export interface AutocompleteProps {
-	label?: string;
-	placeholder?: string;
-	appendIcon?: string;
-	items?: any[];
-	/** Показывать крестик; при очистке приходит undefined, в Multiple - [] */
-	clearable?: boolean;
-	disabled?: boolean;
-	showKey?: boolean;
-	loading?: boolean;
-	error?: string;
-
-	fieldKey?: string;
-	fieldValue?: string;
-	/** Возвращать значение (fieldValue) вместо ключа */
-	emitValue?: boolean;
-}
 
 /**
  * Выбор одного значения из списка с поиском.
@@ -142,3 +124,15 @@ function onKeydown(event: KeyboardEvent) {
 	}
 }
 </script>
+
+<style lang="scss">
+.base-autocomplete-single {
+	.bas-arrow {
+		transition: transform 150ms ease;
+
+		&.opened {
+			transform: rotate(180deg);
+		}
+	}
+}
+</style>

@@ -25,7 +25,7 @@ import BaseIcon from './BaseIcon.vue';
 
 /**
  * Общий каркас полей ввода: подпись, ошибка, рамка и иконки.
- * Input/textarea в слоте - с классом bf-input, иконки в слоте append - с bf-icon (кликабельные - ещё и action).
+ * Input/textarea в слоте - с классом bf-input, иконки в слоте append - с bf-icon (кликабельные - ещё и action, крестик очистки - clearable).
  */
 defineProps<{
 	label?: string;
@@ -116,14 +116,6 @@ defineProps<{
 
 					&:hover {
 						color: red;
-					}
-				}
-
-				&.arrow {
-					transition: transform 150ms ease;
-
-					&.opened {
-						transform: rotate(180deg);
 					}
 				}
 

@@ -29,7 +29,7 @@
 
 		<template #append>
 			<BaseIcon v-if="loading" name="mdi-loading" class="bf-icon loading" size="1.4em"/>
-			<BaseIcon v-else-if="selected && !disabled" name="mdi-close" class="bf-icon action" size="1.4em" @mousedown.prevent @click.prevent.stop="select(null)"/>
+			<BaseIcon v-else-if="selected && !disabled" name="mdi-close" class="bf-icon clearable" @mousedown.prevent @click.prevent.stop="select(null)"/>
 		</template>
 
 		<template #dropdown>
