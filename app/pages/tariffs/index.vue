@@ -41,7 +41,7 @@
 
 		<BaseIsland title="Список тарифов" prependIcon="mdi-table">
 			<div class="tp-filters">
-				<BaseAutocomplete label="Тип" autoselect v-model="filters.type" :items="typeOptions" placeholder="Все" @change="applyFilters"/>
+				<BaseAutocomplete label="Тип" v-model="filters.type" :items="[{ key: 'ALL', value: 'Все' }, ...typeOptions]" placeholder="Все" @change="applyFilters"/>
 				<BaseAutocomplete label="Сортировка" v-model="filters.sortOrder" :items="[{ key: 'DESC', value: 'Сначала новые' }, { key: 'ASC', value: 'Сначала старые' }]" placeholder="Все" @change="applyFilters"/>
 				<BaseAutocomplete label="Лимит" v-model.number="limit" :items="[{ key: 10, value: '10' }, { key: 25, value: '25' }, { key: 50, value: '50' }, { key: 100, value: '100' }]" placeholder="Все" @change="applyFilters"/>
 			</div>
@@ -133,7 +133,7 @@ type TariffRow = {
 	type: TariffType,
 	date: string | null,
 	created: string,
-	officeId?: number,
+	officeId?: number | null,
 	nds?: number | null,
 	nsp?: number | null,
 };
@@ -195,10 +195,10 @@ const page = ref(1);
 const limit = ref(10);
 const total = ref(0);
 const filters = ref<{
-	type: TariffType | '',
+	type: TariffType | 'ALL',
 	sortOrder: 'ASC' | 'DESC',
 }>({
-	type: '',
+	type: 'ALL',
 	sortOrder: 'DESC',
 });
 const errors = ref<Partial<Record<keyof TariffForm, string>>>({});
@@ -264,7 +264,7 @@ function normalizeForm() {
 		value: Number(form.value.value),
 		type: form.value.type as TariffType,
 		date: form.value.date,
-		...(form.value.officeId !== noOfficeKey ? { officeId: form.value.officeId } : {}),
+		officeId: form.value.officeId === noOfficeKey ? null : form.value.officeId,
 		nds: form.value.nds === '' ? null : Number(form.value.nds),
 		nsp: form.value.nsp === '' ? null : Number(form.value.nsp),
 	};
@@ -281,7 +281,7 @@ async function fetchTariffs() {
 			limit: limit.value,
 			sortOrder: filters.value.sortOrder,
 		};
-		if(filters.value.type) query.type = filters.value.type;
+		if(filters.value.type !== 'ALL') query.type = filters.value.type;
 
 		const response = await $fetchFacility('/tariff', {
 			method: 'GET',
