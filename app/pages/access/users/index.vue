@@ -23,7 +23,6 @@
 			</div>
 
 			<BaseTable
-				:key="`users-${page}`"
 				:columns="columns"
 				:rows="users"
 				:loading="isLoading"
@@ -31,6 +30,8 @@
 				:page="page"
 				:limit="size"
 				:total="total"
+				fixed
+				minWidth="1100px"
 				@page:change="changePage"
 			>
 				<template #cell.user="{ row }">
@@ -89,12 +90,12 @@ const access = useAccessStore();
 const { $modal } = useNuxtApp();
 
 const columns = [
-	{ key: 'user', label: 'Пользователь' },
-	{ key: 'position', label: 'Должность' },
+	{ key: 'user', label: 'Пользователь', width: '24%' },
+	{ key: 'position', label: 'Должность', width: '18%' },
 	{ key: 'groups', label: 'Группы' },
-	{ key: 'isActive', label: 'Статус' },
-	{ key: 'lastAuthAt', label: 'Последний вход', appendIcon: { name: 'mdi-help-circle-outline', title: '«Последний ввод пароля», а не «последняя активность».' } },
-	{ key: 'actions', label: '', width: '1%' },
+	{ key: 'isActive', label: 'Статус', width: '150px' },
+	{ key: 'lastAuthAt', label: 'Последний вход', width: '170px', appendIcon: { name: 'mdi-help-circle-outline', title: '«Последний ввод пароля», а не «последняя активность».' } },
+	{ key: 'actions', label: '', width: '220px' },
 ];
 
 const statusOptions = [
@@ -112,6 +113,7 @@ const total = ref(0);
 const page = ref(1);
 const size = 10;
 const isLoading = ref(false);
+let lastRequestId = 0; // применяем ответ только последнего запроса
 const filters = reactive({ find: '', status: 'all', groupId: 0 });
 const message = ref<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -122,6 +124,7 @@ onMounted(() => {
 });
 
 async function fetchUsers() {
+	const requestId = ++lastRequestId;
 	isLoading.value = true;
 	try {
 		const result = await access.listUsers({
@@ -131,14 +134,17 @@ async function fetchUsers() {
 			isActive: filters.status === 'all' ? undefined : filters.status === 'active',
 			groupId: filters.groupId || undefined,
 		});
+		if(requestId !== lastRequestId) return;
 		users.value = result.content;
 		total.value = result.pagination.totalElements;
 	}
 	catch(error) {
+		if(requestId !== lastRequestId) return;
+		users.value = []; // иначе под новым номером страницы останутся старые строки
 		showError(error);
 	}
 	finally {
-		isLoading.value = false;
+		if(requestId === lastRequestId) isLoading.value = false;
 	}
 }
 
@@ -271,6 +277,7 @@ function formatDateTime(value: string) {
 		gap: .7em;
 
 		.aup-avatar {
+			flex: none;
 			width: 2em;
 			line-height: 2em;
 			border-radius: 50%;

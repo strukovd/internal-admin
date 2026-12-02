@@ -5,7 +5,7 @@
 			v-bind="pageableProps"
 			@update:page="changePage"
 		>
-			<table class="base-table">
+			<table :class="['base-table', { fixed }]" :style="{ minWidth }">
 				<thead class="bt-thead">
 					<tr>
 						<th v-for="column in columns" :key="column.key"
@@ -33,11 +33,18 @@
 					</tr>
 				</thead>
 
-				<tbody class="bt-tbody">
-					<!-- Загрузка -->
-					<tr v-if="loading">
-						<td class="base-table__cell base-table__cell--state" :colspan="columns.length">
-							<slot name="loading">Загрузка...</slot>
+				<!-- При повторной загрузке строки остаются на месте, но недоступны -->
+				<tbody :class="['bt-tbody', { loading: loading && !isFirstLoading }]" :inert="loading" :aria-busy="loading">
+					<!-- Первая загрузка (скелетон) -->
+					<tr v-if="isFirstLoading"
+						v-for="index of skeletonRows ?? limit"
+						:key="`skeleton-${index}`"
+						:style="{ height: rowHeight }"
+					>
+						<td v-for="column of columns" :key="column.key" class="base-table__cell">
+							<slot name="loading" :column="column">
+								<BaseSkeleton width="70%"/>
+							</slot>
 						</td>
 					</tr>
 					<!-- Нет данных -->
@@ -51,7 +58,7 @@
 						v-for="(row, rowIndex) of rows"
 						:key="getRowKey(row, rowIndex)"
 						class="base-table-row"
-						:style="getRowStyle(row, rowIndex)"
+						:style="[{ '--bt-row-index': rowIndex }, getRowStyle(row, rowIndex)]"
 						@click="emit('row:click', row, rowIndex)"
 					>
 						<td v-for="column of columns" :key="column.key" :class="['base-table__cell', column.cellClass]">
@@ -76,6 +83,7 @@
 <script lang="ts" setup>
 import BaseIcon from './BaseIcon.vue';
 import BasePageable from './BasePageable.vue';
+import BaseSkeleton from './BaseSkeleton.vue';
 
 type TableHeaderIcon = {
 	name: string; // mdi-иконка, например "mdi-help-circle-outline"
@@ -108,11 +116,16 @@ const props = withDefaults(defineProps<{
 	page?: number;
 	limit?: number;
 	total?: number;
+	skeletonRows?: number; // строк в скелетоне, по умолчанию limit
+	rowHeight?: string; // высота строки скелетона, подбирается под реальную строку
+	fixed?: boolean; // ширина колонок берётся из columns.width и не зависит от содержимого
+	minWidth?: string; // минимальная ширина таблицы, уже неё - горизонтальная прокрутка
 }>(), {
 	loading: false,
 	rowKey: 'id',
 	pageable: false,
 	limit: 10,
+	rowHeight: '56px',
 });
 const emit = defineEmits<{
 	'row:click': [row: TableRow, index: number];
@@ -120,6 +133,9 @@ const emit = defineEmits<{
 	'page:change': [page: number];
 }>();
 const internalPage = ref(props.page ?? 1);
+const isLoaded = ref(false); // хотя бы одна загрузка завершилась
+
+const isFirstLoading = computed(() => props.loading && !isLoaded.value && !props.rows.length);
 
 const currentPage = computed(() => props.page ?? internalPage.value);
 const pageableProps = computed(() => props.pageable
@@ -130,6 +146,10 @@ const pageableProps = computed(() => props.pageable
 	}
 	: {}
 );
+
+watch(() => props.loading, (loading) => {
+	if(!loading) isLoaded.value = true;
+});
 
 // watch(() => props.page, (page) => {
 // 	if (page) internalPage.value = page;
@@ -196,6 +216,21 @@ function changePage(page: number) {
 	border-collapse: collapse;
 	font-size: 14px;
 
+	&.fixed {
+		table-layout: fixed;
+
+		.base-table__cell {
+			box-sizing: border-box; // columns.width включает отступы ячейки
+		}
+
+		.bt-tbody {
+			.base-table__cell {
+				white-space: normal;
+				overflow-wrap: anywhere;
+			}
+		}
+	}
+
 	.bt-thead {
 		tr {
 			border-bottom: 1px solid #e5e5e5;
@@ -232,11 +267,27 @@ function changePage(page: number) {
 	}
 
 	.bt-tbody {
+		transition: opacity .2s ease;
+
+		&.loading {
+			opacity: .5;
+			transition-delay: .15s; // быстрые ответы не мигают
+		}
+
 		tr {
 			border-bottom: 1px solid #f5f5f5;
 
 			&:last-child {
 				border-bottom: none;
+			}
+		}
+
+		.base-table-row {
+			animation: bt-row-in .28s ease-out backwards;
+			animation-delay: calc(min(var(--bt-row-index), 10) * 25ms);
+
+			@media (prefers-reduced-motion: reduce) {
+				animation: none;
 			}
 		}
 	}
@@ -257,6 +308,14 @@ function changePage(page: number) {
 			text-align: center;
 			color: #777;
 		}
+	}
+}
+
+// Масштаб не больше 1, иначе в .base-table-wrapper мелькает полоса прокрутки
+@keyframes bt-row-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(.97);
 	}
 }
 </style>

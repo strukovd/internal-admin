@@ -46,7 +46,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, computed, watch, ref } from 'vue';
+import { defineComponent, computed, watch } from 'vue';
 import BaseButton from './BaseButton.vue';
 
 export default defineComponent({
@@ -66,11 +66,7 @@ export default defineComponent({
 
 	setup(props, { emit }) {
 		const pagesCount = computed(() => Math.max(1, Math.ceil(props.total / props.limit)));
-		const currentPage = ref(Math.min(Math.max(Number(props.page), 1), pagesCount.value));
-		// const currentPage = computed(() => {
-		// 	const p = Number(props.page) || 1;
-		// 	return Math.min(Math.max(p, 1), pagesCount.value);
-		// });
+		const currentPage = computed(() => Math.min(Math.max(Number(props.page) || 1, 1), pagesCount.value));
 		const isFirstPage = computed(() => currentPage.value <= 1);
 		const isLastPage = computed(() => currentPage.value >= pagesCount.value);
 		const shownFrom = computed(() => (props.total === 0 ? 0 : (currentPage.value - 1) * props.limit + 1));

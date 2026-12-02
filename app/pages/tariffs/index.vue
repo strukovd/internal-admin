@@ -52,7 +52,6 @@
 			</div>
 
 			<BaseTable
-				:key="`tariffs-page-${page}`"
 				:columns="columns"
 				:rows="tableRows"
 				:loading="isLoading"
@@ -62,6 +61,7 @@
 				:page="page"
 				:limit="limit"
 				:total="total"
+				rowHeight="101px"
 				@page:change="changePage"
 			>
 				<template #cell.id="{ row, value }">
@@ -185,6 +185,7 @@ const officeOptions = computed(() => [
 
 const isFormVisible = ref(false);
 const isLoading = ref(false);
+let lastRequestId = 0; // применяем ответ только последнего запроса
 const isSubmitting = ref(false);
 const loadError = ref('');
 const submitError = ref('');
@@ -271,7 +272,7 @@ function normalizeForm() {
 }
 
 async function fetchTariffs() {
-	if(isLoading.value) return;
+	const requestId = ++lastRequestId;
 
 	try {
 		isLoading.value = true;
@@ -288,16 +289,18 @@ async function fetchTariffs() {
 			query,
 		}) as TariffListResponse;
 
+		if(requestId !== lastRequestId) return;
 		tariffs.value = response.result?.data ?? [];
 		total.value = response.result?.total ?? tariffs.value.length;
 		page.value = response.result?.page ?? page.value;
 		limit.value = response.result?.limit ?? limit.value;
 	} catch (error: any) {
+		if(requestId !== lastRequestId) return;
 		tariffs.value = [];
 		total.value = 0;
 		loadError.value = error?.data?.message ?? error?.message ?? 'Не удалось загрузить тарифы';
 	} finally {
-		isLoading.value = false;
+		if(requestId === lastRequestId) isLoading.value = false;
 	}
 }
 
