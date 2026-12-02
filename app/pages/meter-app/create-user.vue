@@ -3,7 +3,7 @@
 		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Массовая замена' }]"/>
 		<BaseIsland title="Создание пользователя" prependIcon="mdi-account-plus">
 			<form class="meter-app-upload-form" @submit.prevent="sendForm">
-				<BaseTextBox v-model="form.login" label="Логин" :error="errors.login"/>
+				<BaseTextBox v-model="form.login" label="Логин" :error="errors.login" autocomplete="off"/>
 				<BaseTextBox v-model="form.fullName" label="Имя" :error="errors.fullName"/>
 				<BaseTextBox v-model="form.position" label="Должность" :error="errors.position"/>
 				<BaseAutocomplete v-model="form.officeId" label="Офис" :error="errors.officeId" :items="normalizeStreetOptions"/>
