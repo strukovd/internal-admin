@@ -16,8 +16,7 @@
 		- [+] mask - #-цифра, A-буква, *-любой символ +996(###)###-###
 		- [+] password - маскирование пароля
 		- [+] autocomplete - автозаполнение браузера: off, username, current-password, new-password
-		- [-] clearable - очистка поля
-		- [-] counter - счетчик символов
+		- [+] clearable - очистка поля
 
 		❌ При удалении с середины, удаляет один символ правильно (из середины), но потом курсор скачет в конец
 			лечится блоком с selectionStart / setSelectionRange
@@ -25,12 +24,12 @@
 
 		⚠️ в safari - не проверял
 		⚠️ Composition API
-		⚠️ maksed -> hidden\password или другое, что бы не путать с маской ввода
 		-->
-		<input class="bf-input" :name="name" :type="type === 'password' ? (masked ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :autocomplete="autocomplete" :disabled="disabled" :readonly="readonly" :value="valueProxy" @input="onInput"/>
+		<input class="bf-input" :name="name" :type="type === 'password' ? (isSecret ? 'password' : 'text') : type" :placeholder="placeholder" :autofocus="autofocus" :autocomplete="autocomplete" :disabled="disabled" :readonly="readonly" :value="valueProxy" @input="onInput"/>
 
 		<template #append>
-			<BaseIcon v-if="type === 'password'" class="bf-icon action" size="1.4em" :name="masked ? 'mdi-eye-off' : 'mdi-eye'" @click="masked = !masked"/>
+			<BaseIcon v-if="clearable && !disabled && !readonly && (valueProxy ?? '') !== ''" class="bf-icon clearable" name="mdi-close" @mousedown.prevent @click.prevent.stop="valueProxy = ''"/>
+			<BaseIcon v-if="type === 'password'" class="bf-icon action" size="1.4em" :name="isSecret ? 'mdi-eye-off' : 'mdi-eye'" @click="isSecret = !isSecret"/>
 			<BaseIcon v-else-if="appendIcon" class="bf-icon" size="1.4em" :name="appendIcon"/>
 			<BaseButton v-if="button" @click="onSubmit" variant="secondary">{{ button }}</BaseButton>
 		</template>
@@ -65,6 +64,7 @@ export default defineComponent({
 		autocomplete: String,
 		disabled: Boolean,
 		readonly: Boolean,
+		clearable: Boolean,
 		placeholder: String,
 		type: {
 			type: String as () => 'text' | 'password' | 'color'
@@ -80,7 +80,7 @@ export default defineComponent({
 	data() {
 		return {
 			innerValue: (this.modelValue ?? '') as string | number,
-			masked: false,
+			isSecret: false,
 		};
 	},
 	computed: {
@@ -144,7 +144,7 @@ export default defineComponent({
 		}
 	},
 	created() {
-		this.masked = this.type === 'password';
+		this.isSecret = this.type === 'password';
 	},
 	watch: {
 		// Если родитель всё же начал менять modelValue — синхронизируем стартовое внутреннее значение
