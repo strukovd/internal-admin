@@ -1,10 +1,10 @@
 <template>
 	<section class="sidebar-layout">
 		<header class="sidebar-header" style="display:flex; align-items:center; gap:1em; padding:.5em 2em;">
-			<section class="logo" style="display: flex; align-items:center; gap:.6em; margin-right:2em;">
+			<NuxtLink to="/sections" class="logo" title="Все разделы" style="display: flex; align-items:center; gap:.6em; margin-right:2em;">
 				<img height="32px" src="/favicon.svg" alt="Логотип" />
 				<h2>Internal Admin</h2>
-			</section>
+			</NuxtLink>
 			<section class="search">
 				<BaseTextBox ref="searchInput" placeholder="Поиск" prependIcon="mdi-magnify" />
 			</section>
@@ -95,6 +95,11 @@ function enableAutofocus() {
 		flex: 0 0 auto;
 		background-color: #f6f7fb;
 		border-bottom: 1px solid #e5e5e5;
+
+		.logo {
+			color: inherit;
+			text-decoration: none;
+		}
 	}
 
 	.sidebar-main {

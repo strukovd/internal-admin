@@ -56,7 +56,7 @@ async function signIn() {
 		return;
 	}
 
-	await navigateTo('/dashboard');
+	await navigateTo('/sections');
 }
 </script>
 

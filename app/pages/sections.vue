@@ -1,15 +1,15 @@
 <template>
-	<section class="contexts-page">
-		<h1 class="cp-title">Разделы</h1>
+	<section class="sections-page">
+		<h1 class="sp-title">Разделы</h1>
 
-		<div class="cp-tiles">
-			<component :is="tile.disabled ? 'div' : NuxtLink" v-for="tile of contextTiles" :key="tile.key" :to="tile.disabled ? undefined : tile.link" :class="['cp-tile', { disabled: tile.disabled }]" @click="chosen = tile.key as ContextKey">
-				<div class="cp-header">
-					<BaseIcon class="cp-icon" :name="tile.icon" size="28"/>
-					<span class="cp-name">{{ tile.title }}</span>
+		<div class="sp-tiles">
+			<component :is="tile.disabled ? 'div' : NuxtLink" v-for="tile of sectionTiles" :key="tile.key" :to="tile.disabled ? undefined : tile.link" :class="['sp-tile', { disabled: tile.disabled }]" @click="chosen = tile.key as SectionKey">
+				<div class="sp-header">
+					<BaseIcon class="sp-icon" :name="tile.icon" size="28"/>
+					<span class="sp-name">{{ tile.title }}</span>
 				</div>
 				<!-- Список страниц, чтобы было видно, где что лежит -->
-				<div class="cp-pages">{{ tile.pages.join(' · ') }}</div>
+				<div class="sp-pages">{{ tile.pages.join(' · ') }}</div>
 			</component>
 		</div>
 	</section>
@@ -18,36 +18,36 @@
 <script lang="ts" setup>
 import { NuxtLink } from '#components';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
-import type { ContextKey } from '~/config/navigation';
+import type { SectionKey } from '~/config/navigation';
 
 definePageMeta({
 	layout: 'sidebar'
 });
 
-/** Выбор контекста (раздела): после него в меню остаются только страницы этого раздела */
-const { chosen, contextTiles } = useNavigation();
+/** Выбор раздела: после него в меню остаются только страницы этого раздела */
+const { chosen, sectionTiles } = useNavigation();
 chosen.value = null;
 </script>
 
 <style lang="scss">
-.contexts-page {
+.sections-page {
 	display: flex;
 	flex-direction: column;
 	gap: 1em;
 	color: #172b4d;
 
-	.cp-title {
+	.sp-title {
 		margin: 0;
 		font-size: 28px;
 		line-height: 1.2em;
 	}
 
-	.cp-tiles {
+	.sp-tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 		gap: 1em;
 
-		.cp-tile {
+		.sp-tile {
 			display: flex;
 			flex-direction: column;
 			gap: .8em;
@@ -59,22 +59,22 @@ chosen.value = null;
 			text-decoration: none;
 			transition: border-color 200ms ease, box-shadow 200ms ease;
 
-			.cp-header {
+			.sp-header {
 				display: flex;
 				align-items: center;
 				gap: .6em;
 
-				.cp-icon {
+				.sp-icon {
 					color: #2563ea;
 				}
 
-				.cp-name {
+				.sp-name {
 					font-size: 1.2rem;
 					font-weight: 700;
 				}
 			}
 
-			.cp-pages {
+			.sp-pages {
 				color: #737373;
 				font-size: .9rem;
 				line-height: 1.5em;

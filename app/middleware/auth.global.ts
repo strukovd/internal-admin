@@ -8,7 +8,7 @@ export default defineNuxtRouteMiddleware((to) => {
 	const requiresAuth = to.meta.layout === 'sidebar';
 
 	if(isLoginPage && userStore.isAuthenticated) {
-		return navigateTo('/dashboard');
+		return navigateTo('/sections');
 	}
 
 	if(requiresAuth && !userStore.isAuthenticated) {

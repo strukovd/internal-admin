@@ -1,36 +1,36 @@
-import { CONTEXTS, ENTITIES, NAV_FOOTER, NAV_ROOT, type ContextKey, type EntityKey, type NavContext, type NavEntity, type NavSection } from '~/config/navigation';
+import { ENTITIES, NAV_FOOTER, NAV_ROOT, SECTIONS, type EntityKey, type NavDivider, type NavEntity, type NavSection, type SectionKey } from '~/config/navigation';
 
 export type NavLink = {
 	key: string;
 	title: string;
 	icon: string;
-	/** У контекста - ссылка на его первую готовую страницу */
+	/** У раздела - ссылка на его первую готовую страницу */
 	link: string;
 	disabled?: boolean;
-	isContext?: boolean;
+	isSection?: boolean;
 };
 
-export type NavRow = NavLink | NavSection;
+export type NavRow = NavLink | NavDivider;
 
-const STORAGE_KEY = 'nav-context';
+const STORAGE_KEY = 'nav-section';
 // Реестр в общем виде: у литералов из satisfies нет необязательных полей вроде permission
 const entities: Record<EntityKey, NavEntity> = ENTITIES;
-const contexts: Record<ContextKey, NavContext> = CONTEXTS;
-const contextKeys = Object.keys(contexts) as ContextKey[];
+const sections: Record<SectionKey, NavSection> = SECTIONS;
+const sectionKeys = Object.keys(sections) as SectionKey[];
 
 /**
- * Текущий контекст меню и его пункты с учётом прав.
- * Контекст определяется по открытой странице. Если она есть в нескольких контекстах, остаётся последний выбранный,
- * поэтому общая страница (например, тарифы) не перебрасывает в другой контекст.
+ * Текущий раздел меню и его пункты с учётом прав.
+ * Раздел определяется по открытой странице. Если она есть в нескольких разделах, остаётся последний выбранный,
+ * поэтому общая страница (например, тарифы) не перебрасывает в другой раздел.
  */
 export function useNavigation() {
 	const route = useRoute();
 	const userStore = useUserStore();
 
 	// Переживает перезагрузку вкладки, но не переходит в новые вкладки
-	const chosen = useState<ContextKey | null>(STORAGE_KEY, () => {
+	const chosen = useState<SectionKey | null>(STORAGE_KEY, () => {
 		const stored = sessionStorage.getItem(STORAGE_KEY);
-		return stored && stored in contexts ? stored as ContextKey : null;
+		return stored && stored in sections ? stored as SectionKey : null;
 	});
 
 	// Самая длинная подходящая ссылка: /access/groups/5 - это «Группы»
@@ -38,14 +38,14 @@ export function useNavigation() {
 		.filter(key => route.path === entities[key].link || route.path.startsWith(`${entities[key].link}/`))
 		.sort((a, b) => entities[b].link.length - entities[a].link.length)[0]);
 
-	const contextKey = computed(() => {
+	const sectionKey = computed(() => {
 		const entity = activeEntity.value;
 		if(!entity) return chosen.value;
-		const owners = contextKeys.filter(key => contexts[key].items.includes(entity));
+		const owners = sectionKeys.filter(key => sections[key].items.includes(entity));
 		return chosen.value && owners.includes(chosen.value) ? chosen.value : owners[0] ?? null;
 	});
 
-	watch(contextKey, (key) => {
+	watch(sectionKey, (key) => {
 		chosen.value = key;
 		if(key) sessionStorage.setItem(STORAGE_KEY, key);
 		else sessionStorage.removeItem(STORAGE_KEY);
@@ -57,27 +57,27 @@ export function useNavigation() {
 		return { key, title, icon, link, disabled };
 	}
 
-	function contextRows(key: ContextKey): NavRow[] {
-		return contexts[key].items.flatMap(item => typeof item === 'string' ? entityLink(item) ?? [] : item);
+	function sectionRows(key: SectionKey): NavRow[] {
+		return sections[key].items.flatMap(item => typeof item === 'string' ? entityLink(item) ?? [] : item);
 	}
 
-	// Контекст без доступных страниц скрыт, без готовых - неактивен
-	function contextLink(key: ContextKey): NavLink | undefined {
-		const links = contextRows(key).filter(row => 'link' in row);
+	// Раздел без доступных страниц скрыт, без готовых - неактивен
+	function sectionLink(key: SectionKey): NavLink | undefined {
+		const links = sectionRows(key).filter(row => 'link' in row);
 		const ready = links.find(link => !link.disabled) ?? links[0];
 		if(!ready) return undefined;
-		return { key, title: contexts[key].title, icon: contexts[key].icon, link: ready.link, disabled: ready.disabled, isContext: true };
+		return { key, title: sections[key].title, icon: sections[key].icon, link: ready.link, disabled: ready.disabled, isSection: true };
 	}
 
 	const rows = computed(() => {
-		const list = contextKey.value
-			? contextRows(contextKey.value)
+		const list = sectionKey.value
+			? sectionRows(sectionKey.value)
 			: NAV_ROOT.flatMap(item => typeof item !== 'string' ? item
-				: (item in contexts ? contextLink(item as ContextKey) : entityLink(item as EntityKey)) ?? []);
+				: (item in sections ? sectionLink(item as SectionKey) : entityLink(item as EntityKey)) ?? []);
 
 		// Линия нужна только между пунктами: если соседей скрыли права, она лишняя
 		return list.filter((row, index) => {
-			if(!('section' in row)) return true;
+			if(!('divider' in row)) return true;
 			const next = list[index + 1];
 			return list.slice(0, index).some(prev => 'link' in prev) && next !== undefined && 'link' in next;
 		});
@@ -85,19 +85,19 @@ export function useNavigation() {
 
 	const footerRows = computed(() => NAV_FOOTER.flatMap(key => entityLink(key) ?? []));
 
-	/** Контексты для страницы выбора, с названиями их страниц */
-	const contextTiles = computed(() => contextKeys.flatMap(key => {
-		const link = contextLink(key);
-		return link ? { ...link, pages: contextRows(key).flatMap(row => 'link' in row ? row.title : []) } : [];
+	/** Разделы для страницы выбора, с названиями их страниц */
+	const sectionTiles = computed(() => sectionKeys.flatMap(key => {
+		const link = sectionLink(key);
+		return link ? { ...link, pages: sectionRows(key).flatMap(row => 'link' in row ? row.title : []) } : [];
 	}));
 
 	return {
 		chosen,
-		contextKey,
-		context: computed(() => contextKey.value ? contexts[contextKey.value] : undefined),
+		sectionKey,
+		section: computed(() => sectionKey.value ? sections[sectionKey.value] : undefined),
 		activeEntity,
 		rows,
 		footerRows,
-		contextTiles,
+		sectionTiles,
 	};
 }

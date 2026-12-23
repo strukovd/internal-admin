@@ -5,7 +5,7 @@
 </template>
 
 <script lang="ts" setup>
-navigateTo('/dashboard');
+navigateTo('/sections');
 </script>
 
 <style lang="scss">

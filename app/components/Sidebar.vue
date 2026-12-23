@@ -1,22 +1,22 @@
 <template>
 	<section class="sidebar">
 		<ul class="links">
-			<!-- Текущий контекст: клик возвращает к выбору раздела -->
-			<li v-if="context" class="link">
-				<NuxtLink to="/contexts" class="link-row context" title="Все разделы">
-					<BaseIcon class="link-icon" :name="context.icon" size="20"/>
-					<span class="link-title">{{ context.title }}</span>
+			<!-- Текущий раздел: клик возвращает к выбору раздела -->
+			<li v-if="section" class="link">
+				<NuxtLink to="/sections" class="link-row section" title="Все разделы">
+					<BaseIcon class="link-icon" :name="section.icon" size="20"/>
+					<span class="link-title">{{ section.title }}</span>
 					<BaseIcon class="link-arrow" name="mdi-apps" size="18"/>
 				</NuxtLink>
 			</li>
 
-			<li v-for="(row, index) of rows" :key="'section' in row ? `section-${index}` : row.key" class="link">
-				<div v-if="'section' in row" class="section">{{ row.section }}</div>
+			<li v-for="(row, index) of rows" :key="'divider' in row ? `divider-${index}` : row.key" class="link">
+				<div v-if="'divider' in row" class="divider">{{ row.divider }}</div>
 				<!-- Неготовая страница - не ссылка: её маршрута ещё нет -->
-				<component v-else :is="row.disabled ? 'span' : NuxtLink" :to="row.disabled ? undefined : row.link" :class="['link-row', { active: row.key === activeEntity, disabled: row.disabled }]" @click="row.isContext && (chosen = row.key as ContextKey)">
+				<component v-else :is="row.disabled ? 'span' : NuxtLink" :to="row.disabled ? undefined : row.link" :class="['link-row', { active: row.key === activeEntity, disabled: row.disabled }]" @click="row.isSection && (chosen = row.key as SectionKey)">
 					<BaseIcon class="link-icon" :name="row.icon" size="20"/>
 					<span class="link-title">{{ row.title }}</span>
-					<BaseIcon v-if="row.isContext" class="link-arrow" name="mdi-chevron-right" size="18"/>
+					<BaseIcon v-if="row.isSection" class="link-arrow" name="mdi-chevron-right" size="18"/>
 				</component>
 			</li>
 
@@ -38,14 +38,14 @@
 <script lang="ts" setup>
 import { NuxtLink } from '#components';
 import { version } from '../../package.json';
-import type { ContextKey } from '~/config/navigation';
+import type { SectionKey } from '~/config/navigation';
 import BaseIcon from './common/base/BaseIcon.vue';
 
 /**
- * Меню текущего контекста (раздела). Без контекста - корень: контексты и страницы, которые ни в один не входят.
- * Пункты задаются в config/navigation.ts. Контекст при клике запоминаем явно: его первая страница может входить и в другие.
+ * Меню текущего раздела. Без раздела - корень: разделы и страницы, которые ни в один не входят.
+ * Пункты задаются в config/navigation.ts. Раздел при клике запоминаем явно: его первая страница может входить и в другие.
  */
-const { chosen, context, activeEntity, rows, footerRows } = useNavigation();
+const { chosen, section, activeEntity, rows, footerRows } = useNavigation();
 </script>
 
 <style lang="scss">
@@ -74,7 +74,7 @@ const { chosen, context, activeEntity, rows, footerRows } = useNavigation();
 				flex:auto 1 1;
 			}
 
-			.section {
+			.divider {
 				margin:.2em 0;
 				border-bottom:1px dashed #5082ee66;
 				font-size:.8rem;
@@ -112,7 +112,7 @@ const { chosen, context, activeEntity, rows, footerRows } = useNavigation();
 					background:none;
 				}
 
-				&.context {
+				&.section {
 					margin-bottom:.4em;
 					background:#ffd54f1a;
 					color:#ffd54f;

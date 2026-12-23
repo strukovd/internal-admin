@@ -1,6 +1,6 @@
 /**
- * Навигация админки: общий реестр сущностей (страниц) и контексты, которые включают их по ключу.
- * Одна сущность может входить в несколько контекстов, а может не входить ни в один и лежать в корне меню.
+ * Навигация админки: общий реестр сущностей (страниц) и разделы, которые включают их по ключу.
+ * Одна сущность может входить в несколько разделов, а может не входить ни в один и лежать в корне меню.
  */
 
 export type NavEntity = {
@@ -14,16 +14,15 @@ export type NavEntity = {
 };
 
 /** Подзаголовок внутри списка, пустой - просто линия */
-export type NavSection = { section: string };
+export type NavDivider = { divider: string };
 
-export type NavContext = {
+export type NavSection = {
 	title: string;
 	icon: string;
-	items: (EntityKey | NavSection)[];
+	items: (EntityKey | NavDivider)[];
 };
 
 export const ENTITIES = {
-	DASHBOARD: { title: 'Панель управления', link: '/dashboard', icon: 'mdi-view-dashboard' },
 	TARIFFS: { title: 'Тарифы', link: '/tariffs', icon: 'mdi-currency-usd' },
 	BILLS_UPLOAD: { title: 'Онлайн квитанции', link: '/bills/upload', icon: 'mdi-invoice-text-multiple' },
 	SETTINGS: { title: 'Настройки', link: '/settings', icon: 'mdi-cog', disabled: true },
@@ -57,26 +56,24 @@ export const ENTITIES = {
 
 export type EntityKey = keyof typeof ENTITIES;
 
-// Ключи контекстов строчные, чтобы не путать их с ключами сущностей в NAV_ROOT
-export const CONTEXTS = {
+// Ключи разделов строчные, чтобы не путать их с ключами сущностей в NAV_ROOT
+export const SECTIONS = {
 	clients: { title: 'Абоненты', icon: 'mdi-account-group', items: ['CLIENTS', 'CHAT', 'BALANCE'] },
-	counterparty: { title: 'Юрики', icon: 'mdi-scale-balance', items: ['COUNTERPARTY', { section: '' }, 'COUNTERPARTY_CREATE', 'COUNTERPARTY_UPLOAD', 'COUNTERPARTY_BALANCES', 'COUNTERPARTY_READINGS'] },
+	counterparty: { title: 'Юрики', icon: 'mdi-scale-balance', items: ['COUNTERPARTY', { divider: '' }, 'COUNTERPARTY_CREATE', 'COUNTERPARTY_UPLOAD', 'COUNTERPARTY_BALANCES', 'COUNTERPARTY_READINGS'] },
 	meter: { title: 'Массовая замена', icon: 'mdi-account-multiple', items: ['METER_CREATE_USER', 'METER_UPLOAD'] },
 	portal: { title: 'Портал', icon: 'mdi-web', items: ['PORTAL'] },
 	trips: { title: 'Маршруты', icon: 'mdi-map-marker', items: ['TRIPS_REPLACE_USER', 'TRIPS_CANCEL_OLD', 'TRIPS_CALENDAR', 'TRIPS_ASSIGN'] },
 	access: { title: 'Доступ', icon: 'mdi-shield-account', items: ['USERS', 'GROUPS', 'PERMISSIONS'] },
-} satisfies Record<string, NavContext>;
+} satisfies Record<string, NavSection>;
 
-export type ContextKey = keyof typeof CONTEXTS;
+export type SectionKey = keyof typeof SECTIONS;
 
-/** Корень меню (контекст не выбран): контексты вперемешку с сущностями без контекста */
-export const NAV_ROOT: (ContextKey | EntityKey | NavSection)[] = [
-	'DASHBOARD',
-	{ section: '' },
+/** Корень меню (раздел не выбран): разделы вперемешку с сущностями без раздела */
+export const NAV_ROOT: (SectionKey | EntityKey | NavDivider)[] = [
 	'clients', 'counterparty', 'meter', 'portal', 'trips', 'access',
-	{ section: '' },
+	{ divider: '' },
 	'TARIFFS', 'BILLS_UPLOAD',
 ];
 
-/** Внизу меню всегда, в любом контексте */
+/** Внизу меню всегда, в любом разделе */
 export const NAV_FOOTER: EntityKey[] = ['SETTINGS', 'LOGOUT'];
