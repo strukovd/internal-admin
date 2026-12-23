@@ -87,6 +87,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 			const onMouseDown = (event: MouseEvent) => {
 				event.preventDefault();
+				// Ширина могла измениться без перетаскивания, например свернули меню
+				params.width = (el as HTMLElement).getBoundingClientRect().width;
 				document.addEventListener('mousemove', onMouseMove);
 				document.addEventListener('mouseup', onMouseUp);
 				document.body.style.userSelect = 'none';
