@@ -3,8 +3,8 @@
 		<div class="auth">
 			<form class="form" @keyup.enter="signIn" @submit.prevent="signIn">
 				<img height="100" src="/favicon.svg">
-				<BaseTextBox v-model="login" label="Логин" prependIcon="mdi-account-outline" placeholder="Введите логин" autofocus/>
-				<BaseTextBox v-model="password" label="Пароль" type="password" prependIcon="mdi-lock" placeholder="Введите пароль"/>
+				<BaseTextBox v-model="login" label="Логин" prependIcon="mdi-account-outline" placeholder="Введите логин" autofocus autocomplete="username"/>
+				<BaseTextBox v-model="password" label="Пароль" type="password" prependIcon="mdi-lock" placeholder="Введите пароль" autocomplete="current-password"/>
 				<div v-if="error" style="color:red; text-align:center; font-size:.9em">{{ error }}</div>
 				<BaseButton @click="signIn" :disabled="isSubmitting" style="line-height:2em; text-align:center;">
 					{{ isSubmitting ? 'Проверка...' : 'Войти в систему' }}
