@@ -6,7 +6,7 @@
 				<h2>Internal Admin</h2>
 			</NuxtLink>
 			<section class="search">
-				<BaseTextBox ref="searchInput" placeholder="Поиск" prependIcon="mdi-magnify" />
+				<NavSearch ref="searchInput"/>
 			</section>
 			<section class="actions" style="flex:auto 1 0; display:flex; gap:.5em;">
 
@@ -40,7 +40,7 @@
 <script lang="ts" setup>
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
-import BaseTextBox from '~/components/common/base/BaseTextBox.vue';
+import NavSearch from '~/components/NavSearch.vue';
 import Sidebar from '~/components/Sidebar.vue';
 
 const userStore = useUserStore();

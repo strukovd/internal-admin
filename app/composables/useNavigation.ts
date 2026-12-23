@@ -12,11 +12,15 @@ export type NavLink = {
 
 export type NavRow = NavLink | NavDivider;
 
+export type NavSearchResult = NavLink & { section?: SectionKey; sectionTitle?: string };
+
 const STORAGE_KEY = 'nav-section';
 // Реестр в общем виде: у литералов из satisfies нет необязательных полей вроде permission
 const entities: Record<EntityKey, NavEntity> = ENTITIES;
 const sections: Record<SectionKey, NavSection> = SECTIONS;
 const sectionKeys = Object.keys(sections) as SectionKey[];
+// Без регистра и разницы е/ё: «учетки» находит «учётки»
+const normalize = (text: string) => text.toLowerCase().replaceAll('ё', 'е');
 
 /**
  * Текущий раздел меню и его пункты с учётом прав.
@@ -91,6 +95,30 @@ export function useNavigation() {
 		return link ? { ...link, pages: sectionRows(key).flatMap(row => 'link' in row ? row.title : []) } : [];
 	}));
 
+	/**
+	 * Готовые страницы, где каждое слово запроса есть в названии, синонимах или в названии и синонимах раздела.
+	 * Страница из нескольких разделов - строка на каждый раздел, чтобы открыть её в нужном.
+	 */
+	function search(query: string): NavSearchResult[] {
+		const words = normalize(query).split(/\s+/).filter(Boolean);
+		if(!words.length) return [];
+
+		const results = (Object.keys(entities) as EntityKey[]).flatMap((key) => {
+			const link = entityLink(key);
+			if(!link || link.disabled) return [];
+			const owners: (SectionKey | undefined)[] = sectionKeys.filter(section => sections[section].items.includes(key));
+			return (owners.length ? owners : [undefined]).flatMap((section) => {
+				const names = [link.title, ...entities[key].aliases ?? [], ...section ? [sections[section].title, ...sections[section].aliases ?? []] : []];
+				const text = normalize(names.join(' '));
+				return words.every(word => text.includes(word)) ? { ...link, key: `${key}:${section ?? ''}`, section, sectionTitle: section && sections[section].title } : [];
+			});
+		});
+
+		// Сначала совпадения в начале названия, потом в середине, потом по синонимам и разделу
+		const rank = (title: string) => [normalize(title).startsWith(words[0]!), normalize(title).includes(words[0]!), true].indexOf(true);
+		return results.sort((a, b) => rank(a.title) - rank(b.title));
+	}
+
 	return {
 		chosen,
 		sectionKey,
@@ -99,5 +127,6 @@ export function useNavigation() {
 		rows,
 		footerRows,
 		sectionTiles,
+		search,
 	};
 }
