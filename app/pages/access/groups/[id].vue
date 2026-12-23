@@ -1,6 +1,6 @@
 <template>
 	<section class="access-group-page">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Доступ' }, { title: 'Группы', link: '/access/groups' }, { title: group?.name ?? '...' }]"/>
+		<NavBreadcrumbs :extra="[{ title: group?.name ?? '...' }]"/>
 
 		<div v-if="message" :class="['agc-message', message.type]">
 			<BaseIcon :name="message.type === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle'" size="1.2em"/>
@@ -127,7 +127,7 @@
 </template>
 
 <script lang="ts" setup>
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseUserPicker from '~/components/BaseUserPicker.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseCheckbox from '~/components/common/base/BaseCheckbox.vue';

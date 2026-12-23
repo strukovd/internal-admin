@@ -1,6 +1,6 @@
 <template>
 	<section class="access-permissions-page">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Доступ' }, { title: 'Права' }]"/>
+		<NavBreadcrumbs/>
 
 		<div class="app-header">
 			<h1 class="app-title">Права</h1>
@@ -58,7 +58,7 @@
 </template>
 
 <script lang="ts" setup>
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseTextBox from '~/components/common/base/BaseTextBox.vue';

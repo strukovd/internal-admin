@@ -1,6 +1,6 @@
 <template>
 	<section class="counterparty-create">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Массовая замена' }]"/>
+		<NavBreadcrumbs/>
 		<BaseIsland class="counterparty-create-island" title="Создание пользователя" prependIcon="mdi-account-plus">
 			<form class="counterparty-create-form" @submit.prevent="sendForm">
 				<BaseTextBox v-model="form.account" label="Лицевой счет" :error="errors.account"/>
@@ -23,8 +23,8 @@
 </template>
 
 <script lang="ts" setup>
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseAutocomplete from '~/components/common/base/BaseAutocomplete.vue';
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';

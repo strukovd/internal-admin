@@ -1,6 +1,6 @@
 <template>
 	<section class="bills-upload">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Онлайн квитанции' }]"/>
+		<NavBreadcrumbs/>
 		<BaseIsland title="Онлайн квитанции" prependIcon="mdi-upload">
 			<form class="bills-upload-form" @submit.prevent="sendForm">
 				<BaseFilePicker v-model="form.file" label="Поместите excel-файл сюда" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :error="errors.file"/>
@@ -15,7 +15,7 @@
 </template>
 
 <script lang="ts" setup>
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseFilePicker from '~/components/common/base/BaseFilePicker.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';

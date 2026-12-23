@@ -1,6 +1,6 @@
 <template>
 	<section class="route-replacement">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Маршруты' }, { title: 'Переназначение' }]"/>
+		<NavBreadcrumbs/>
 		<div class="rr-header">
 			<h1 class="rr-title">Переназначение маршрутов</h1>
 			<p class="rr-description">Передайте назначения от одного сотрудника другому при увольнении или смене должности.</p>
@@ -74,8 +74,8 @@
 </template>
 
 <script lang="ts" setup>
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseAutocomplete from '~/components/common/base/BaseAutocomplete.vue';
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseCheckbox from '~/components/common/base/BaseCheckbox.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';

@@ -1,6 +1,6 @@
 <template>
 	<section class="meter-app-upload">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Массовая замена' }]"/>
+		<NavBreadcrumbs/>
 		<BaseIsland title="Добавление лицевых счетов для массовой замены через Excel-файл." prependIcon="mdi-upload">
 			<form class="meter-app-upload-form" @submit.prevent="sendForm">
 				<BaseFilePicker v-model="form.file" label="Поместите excel-файл сюда" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :error="errors.file"/>
@@ -14,7 +14,7 @@
 </template>
 
 <script lang="ts" setup>
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseFilePicker from '~/components/common/base/BaseFilePicker.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';

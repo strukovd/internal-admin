@@ -1,6 +1,6 @@
 <template>
 	<section class="tariffs-page">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Тарифы' }]"/>
+		<NavBreadcrumbs/>
 
 		<div class="tp-header">
 			<div>
@@ -101,8 +101,8 @@
 </template>
 
 <script lang="ts" setup>
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseAutocomplete from '~/components/common/base/BaseAutocomplete.vue';
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';

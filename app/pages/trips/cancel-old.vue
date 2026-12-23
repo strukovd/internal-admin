@@ -1,6 +1,6 @@
 <template>
 	<section class="cancel-old-route">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Маршруты' }, { title: 'Отмена старого маршрута' }]"/>
+		<NavBreadcrumbs/>
 		<h1 class="cor-title">Отмена старого маршрута</h1>
 		<BaseIsland title="Отменить маршрут" prependIcon="mdi-map-marker-remove-outline">
 			<form class="cor-form" @submit.prevent="cancelRoute">
@@ -19,7 +19,7 @@
 </template>
 
 <script lang="ts" setup>
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseMemo from '~/components/common/base/BaseMemo.vue';

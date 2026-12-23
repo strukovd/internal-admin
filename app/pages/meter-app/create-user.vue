@@ -1,6 +1,6 @@
 <template>
 	<section class="meter-app-upload">
-		<BaseBreadcrumbs :breadcrumbs="[{ title: 'Главная', link: '/' }, { title: 'Массовая замена' }]"/>
+		<NavBreadcrumbs/>
 		<BaseIsland title="Создание пользователя" prependIcon="mdi-account-plus">
 			<form class="meter-app-upload-form" @submit.prevent="sendForm">
 				<BaseTextBox v-model="form.login" label="Логин" :error="errors.login"/>
@@ -27,8 +27,8 @@
 </template>
 
 <script lang="ts" setup>
+import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseAutocomplete from '~/components/common/base/BaseAutocomplete.vue';
-import BaseBreadcrumbs from '~/components/common/base/BaseBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
