@@ -3,7 +3,7 @@
 		<h1 class="sp-title">Разделы</h1>
 
 		<div class="sp-tiles">
-			<component :is="tile.disabled ? 'div' : NuxtLink" v-for="tile of sectionTiles" :key="tile.key" :to="tile.disabled ? undefined : tile.link" :class="['sp-tile', { disabled: tile.disabled }]" @click="chosen = tile.key as SectionKey">
+			<component :is="tile.disabled ? 'div' : NuxtLink" v-for="tile of sectionTiles" :key="tile.key" :to="tile.disabled ? undefined : tile.link" :class="['sp-tile', { disabled: tile.disabled }]" @click="!tile.disabled && (chosen = tile.key as SectionKey)">
 				<div class="sp-header">
 					<BaseIcon class="sp-icon" :name="tile.icon" size="28"/>
 					<span class="sp-name">{{ tile.title }}</span>

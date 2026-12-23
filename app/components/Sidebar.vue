@@ -13,7 +13,7 @@
 			<li v-for="(row, index) of rows" :key="'divider' in row ? `divider-${index}` : row.key" class="link">
 				<div v-if="'divider' in row" class="divider">{{ row.divider }}</div>
 				<!-- Неготовая страница - не ссылка: её маршрута ещё нет -->
-				<component v-else :is="row.disabled ? 'span' : NuxtLink" :to="row.disabled ? undefined : row.link" :class="['link-row', { active: row.key === activeEntity, disabled: row.disabled }]" @click="row.isSection && (chosen = row.key as SectionKey)">
+				<component v-else :is="row.disabled ? 'span' : NuxtLink" :to="row.disabled ? undefined : row.link" :class="['link-row', { active: row.key === activeEntity, disabled: row.disabled }]" @click="row.isSection && !row.disabled && (chosen = row.key as SectionKey)">
 					<BaseIcon class="link-icon" :name="row.icon" size="20"/>
 					<span class="link-title">{{ row.title }}</span>
 					<BaseIcon v-if="row.isSection" class="link-arrow" name="mdi-chevron-right" size="18"/>

@@ -95,6 +95,17 @@ export function useNavigation() {
 		return link ? { ...link, pages: sectionRows(key).flatMap(row => 'link' in row ? row.title : []) } : [];
 	}));
 
+	/** Путь к текущей странице: все разделы, раздел, страница */
+	const breadcrumbs = computed(() => {
+		const section = sectionKey.value && sectionLink(sectionKey.value);
+		const entity = activeEntity.value && entities[activeEntity.value];
+		return [
+			{ title: 'Разделы', link: '/sections' },
+			...section ? [{ title: section.title, link: section.link, disabled: section.disabled }] : [],
+			...entity ? [{ title: entity.title, link: entity.link }] : [],
+		];
+	});
+
 	/**
 	 * Готовые страницы, где каждое слово запроса есть в названии, синонимах или в названии и синонимах раздела.
 	 * Страница из нескольких разделов - строка на каждый раздел, чтобы открыть её в нужном.
@@ -127,6 +138,7 @@ export function useNavigation() {
 		rows,
 		footerRows,
 		sectionTiles,
+		breadcrumbs,
 		search,
 	};
 }
