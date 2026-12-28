@@ -56,6 +56,8 @@ export type AccessPermission = {
 	name: string;
 	description: string | null;
 	modifiers: AccessModifier[];
+	/** Только при withGroups: группы, которым право выдано */
+	groups?: PermissionGroup[];
 };
 
 /** Итоговое право пользователя: максимум уровня и все модификаторы его активных групп, как в токене */
@@ -96,8 +98,9 @@ export const useAccessStore = defineStore('access', {
 	actions: {
 		// ---------- справочники для страниц ----------
 
-		async loadPermissions() {
-			this.permissions = (await this.listPermissions({ size: MAX_PAGE_SIZE })).content;
+		/** withGroups - у каждого права ещё и группы, которым оно выдано */
+		async loadPermissions(withGroups = false) {
+			this.permissions = (await this.listPermissions({ size: MAX_PAGE_SIZE, withGroups })).content;
 		},
 
 		async loadGroups() {
@@ -184,16 +187,36 @@ export const useAccessStore = defineStore('access', {
 
 		// ---------- permissions ----------
 
-		async listPermissions(query: ListQuery): Promise<Page<AccessPermission>> {
+		async listPermissions(query: ListQuery & { withGroups?: boolean }): Promise<Page<AccessPermission>> {
 			return api().fetch<PageableResponseDTO<AccessPermission>>('/permissions', { query });
+		},
+
+		/** Ключ задаётся один раз: на него ссылается код (@HasPermission('KEY')) */
+		async createPermission(dto: { key: string; name: string; description?: string | null }): Promise<AccessPermission> {
+			const created = (await api().fetch<ResponseDTO<AccessPermission>>('/permissions', { method: 'POST', body: dto })).content;
+			this.permissions.push({ ...created, groups: [] });
+			return created;
 		},
 
 		async updatePermission(id: number, dto: { name?: string; description?: string | null }): Promise<AccessPermission> {
 			const updated = (await api().fetch<ResponseDTO<AccessPermission>>(`/permissions/${id}`, { method: 'PATCH', body: dto })).content;
-			// В ответе update нет модификаторов - в справочнике меняем только изменённые поля
+			// Группы в ответе не приходят - в справочнике меняем только подписи
 			const permission = this.permissions.find(p => p.id === id);
 			if(permission) Object.assign(permission, { name: updated.name, description: updated.description });
 			return permission ?? updated;
+		},
+
+		async createModifier(id: number, dto: AccessModifier): Promise<AccessModifier> {
+			const created = (await api().fetch<ResponseDTO<AccessModifier>>(`/permissions/${id}/modifiers`, { method: 'POST', body: dto })).content;
+			this.permissions.find(p => p.id === id)?.modifiers.push(created);
+			return created;
+		},
+
+		async updateModifier(id: number, key: string, dto: { name?: string; description?: string | null }): Promise<AccessModifier> {
+			const updated = (await api().fetch<ResponseDTO<AccessModifier>>(`/permissions/${id}/modifiers/${key}`, { method: 'PATCH', body: dto })).content;
+			const modifier = this.permissions.find(p => p.id === id)?.modifiers.find(m => m.key === key);
+			if(modifier) Object.assign(modifier, updated);
+			return updated;
 		},
 	},
 });

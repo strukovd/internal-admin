@@ -4,15 +4,31 @@
 
 		<div class="app-header">
 			<h1 class="app-title">Права</h1>
-			<BaseTextBox v-model="find" placeholder="Ключ или название" prependIcon="mdi-magnify" autocomplete="off"/>
+			<div class="app-header-actions">
+				<BaseTextBox v-model="find" placeholder="Ключ или название" prependIcon="mdi-magnify" autocomplete="off"/>
+				<BaseButton :prependIcon="isCreating ? 'mdi-close' : 'mdi-plus'" @click="toggleCreate">{{ isCreating ? 'Закрыть' : 'Создать право' }}</BaseButton>
+			</div>
 		</div>
 
 		<div class="app-hint">
-			Справочник прав. Новое право появляется вместе с кодом, который его проверяет (<code>@HasPermission('KEY')</code>),
-			поэтому здесь можно менять только название и описание. Выдаются права группам - в карточке группы.
+			Ключи прав и модификаторов задаются при создании и потом не меняются: на них ссылается код (<code>@HasPermission('KEY')</code>).
+			Право можно завести заранее, до кода. Удаления нет: удалённый ключ молча сломал бы проверки. Выдаются права группам - в карточке группы.
 		</div>
 
 		<div v-if="error" class="app-error">{{ error }}</div>
+
+		<BaseIsland v-if="isCreating" title="Новое право" prependIcon="mdi-shield-plus">
+			<form class="app-edit" @submit.prevent="createPermission">
+				<div class="app-edit-grid wide">
+					<BaseTextBox v-model="form.key" label="Ключ" placeholder="JIRA_TASKS" :error="form.keyError"/>
+					<BaseTextBox v-model="form.name" label="Название" :error="form.nameError"/>
+					<BaseTextBox v-model="form.description" label="Описание"/>
+				</div>
+				<div class="app-edit-actions">
+					<BaseButton prependIcon="mdi-content-save" :disabled="isSaving" @click="createPermission">Создать</BaseButton>
+				</div>
+			</form>
+		</BaseIsland>
 
 		<div class="app-list">
 			<BaseIsland v-for="permission of filtered" :key="permission.id">
@@ -33,22 +49,50 @@
 
 						<div class="app-groups">
 							<span class="app-label">Выдано группам:</span>
-							<NuxtLink v-for="usage of usages(permission.key)" :key="usage.group.id" :to="`/access/groups/${usage.group.id}`" class="app-group">
-								{{ usage.group.name }} · {{ LEVEL_LABELS[usage.level].toLowerCase() }}
+							<NuxtLink
+								v-for="group of permission.groups" :key="group.id"
+								:to="`/access/groups/${group.id}`"
+								:class="['app-group', { inactive: !group.isActive }]"
+								:title="group.isActive ? undefined : 'Группа отключена: право через неё не выдаётся'"
+							>
+								{{ group.name }} · {{ LEVEL_LABELS[group.level].toLowerCase() }}{{ group.modifiers.length ? ` + ${group.modifiers.join(', ')}` : '' }}
 							</NuxtLink>
-							<span v-if="!usages(permission.key).length" class="app-sub">никому</span>
+							<span v-if="!permission.groups?.length" class="app-sub">никому</span>
 						</div>
 					</div>
 					<BaseButton variant="secondary" prependIcon="mdi-pencil" title="Изменить" @click="startEdit(permission)"/>
 				</div>
 
+				<!-- Подписи права и модификаторов, новые модификаторы; всё сохраняется одной кнопкой -->
 				<form v-else class="app-edit" @submit.prevent="saveEdit">
 					<div class="app-edit-grid">
-						<BaseTextBox v-model="edit.name" label="Название" :error="edit.error"/>
+						<BaseTextBox v-model="edit.name" label="Название" :error="edit.nameError"/>
 						<BaseTextBox v-model="edit.description" label="Описание"/>
 					</div>
+
+					<div class="app-edit-modifiers">
+						<span class="app-label">Модификаторы</span>
+						<div v-for="modifier of edit.modifiers" :key="modifier.key" class="app-edit-grid wide">
+							<BaseTextBox :modelValue="modifier.key" label="Ключ" readonly/>
+							<BaseTextBox v-model="modifier.name" label="Название"/>
+							<BaseTextBox v-model="modifier.description" label="Описание"/>
+						</div>
+						<div v-for="(modifier, index) of edit.added" :key="index" class="app-edit-grid wide added">
+							<BaseTextBox v-model="modifier.key" label="Ключ" placeholder="CORRECT_DOWN"/>
+							<BaseTextBox v-model="modifier.name" label="Название"/>
+							<div class="app-edit-row">
+								<BaseTextBox v-model="modifier.description" class="app-edit-grow" label="Описание"/>
+								<BaseButton variant="secondary" color="#d32f2f" prependIcon="mdi-close" title="Не добавлять" @click="edit.added.splice(index, 1)"/>
+							</div>
+						</div>
+						<div>
+							<BaseButton variant="secondary" prependIcon="mdi-plus" @click="edit.added.push({ key: '', name: '', description: '' })">Добавить модификатор</BaseButton>
+						</div>
+					</div>
+
+					<div v-if="edit.error" class="app-error">{{ edit.error }}</div>
 					<div class="app-edit-actions">
-						<BaseButton prependIcon="mdi-content-save" @click="saveEdit">Сохранить</BaseButton>
+						<BaseButton prependIcon="mdi-content-save" :disabled="isSaving" @click="saveEdit">Сохранить</BaseButton>
 						<BaseButton variant="secondary" @click="editingId = null">Отмена</BaseButton>
 					</div>
 				</form>
@@ -62,21 +106,27 @@ import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseTextBox from '~/components/common/base/BaseTextBox.vue';
-import { LEVEL_LABELS, useAccessStore, type AccessPermission } from '~/stores/AccessStore';
+import { LEVEL_LABELS, useAccessStore, type AccessModifier, type AccessPermission } from '~/stores/AccessStore';
 
 definePageMeta({
 	layout: 'sidebar'
 });
 
+// Как на бэке: READINGS, JIRA_TASKS, CORRECT_DOWN
+const KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+const KEY_ERROR = 'Латиница в верхнем регистре, цифры и _, начинается с буквы';
+
+/** Модификатор в форме: описание - строка поля, пустая уходит как null */
+type ModifierDraft = AccessModifier & { description: string };
+
 const access = useAccessStore();
 const find = ref('');
-const editingId = ref<number | null>(null);
-const edit = reactive({ name: '', description: '', error: '' });
 const error = ref('');
+const isSaving = ref(false);
 
 onMounted(async () => {
 	try {
-		await Promise.all([access.loadPermissions(), access.loadGroups()]);
+		await access.loadPermissions(true);
 	}
 	catch(e) {
 		error.value = e instanceof Error ? e.message : 'Ошибка запроса';
@@ -88,28 +138,94 @@ const filtered = computed(() => access.permissions.filter(p =>
 	!find.value || [p.key, p.name].some(value => value.toLowerCase().includes(find.value.toLowerCase())),
 ));
 
-/** Какие группы и с каким уровнем имеют право (по правам из groups.list) */
-function usages(key: string) {
-	return access.groups.flatMap(group => {
-		const grant = group.permissions.find(g => g.key === key);
-		return grant ? [{ group, level: grant.level }] : [];
-	});
+// ---------- создание ----------
+
+const isCreating = ref(false);
+const form = reactive({ key: '', name: '', description: '', keyError: '', nameError: '' });
+
+function toggleCreate() {
+	isCreating.value = !isCreating.value;
+	Object.assign(form, { key: '', name: '', description: '', keyError: '', nameError: '' });
 }
 
+async function createPermission() {
+	// Ключ пишут как удобно, приводим к виду из кода
+	form.key = form.key.trim().toUpperCase();
+	form.keyError = KEY_PATTERN.test(form.key) ? '' : KEY_ERROR;
+	form.nameError = form.name.trim() ? '' : 'Обязательное поле';
+	if(form.keyError || form.nameError || isSaving.value) return;
+
+	isSaving.value = true;
+	try {
+		await access.createPermission({ key: form.key, name: form.name.trim(), description: form.description.trim() || null });
+		toggleCreate();
+	}
+	catch(e) {
+		form.keyError = e instanceof Error ? e.message : 'Ошибка запроса';
+	}
+	finally {
+		isSaving.value = false;
+	}
+}
+
+// ---------- редактирование ----------
+
+const editingId = ref<number | null>(null);
+const edit = reactive({
+	name: '',
+	description: '',
+	nameError: '',
+	error: '',
+	/** Существующие модификаторы: меняются только подписи */
+	modifiers: [] as ModifierDraft[],
+	/** Новые, ещё не созданные */
+	added: [] as ModifierDraft[],
+});
+
 function startEdit(permission: AccessPermission) {
-	Object.assign(edit, { name: permission.name, description: permission.description ?? '', error: '' });
+	Object.assign(edit, {
+		name: permission.name,
+		description: permission.description ?? '',
+		nameError: '',
+		error: '',
+		modifiers: permission.modifiers.map(modifier => ({ ...modifier, description: modifier.description ?? '' })),
+		added: [],
+	});
 	editingId.value = permission.id;
 }
 
+/** Отправляем только изменённое. При ошибке созданное уже не теряется: оно уходит из черновика в справочник */
 async function saveEdit() {
-	edit.error = edit.name.trim() ? '' : 'Обязательное поле';
-	if(edit.error) return;
+	const permission = access.permissions.find(p => p.id === editingId.value)!;
+	edit.added.forEach(modifier => modifier.key = modifier.key.trim().toUpperCase());
+	edit.nameError = edit.name.trim() ? '' : 'Обязательное поле';
+	const invalid = edit.added.find(modifier => !KEY_PATTERN.test(modifier.key) || !modifier.name.trim());
+	edit.error = invalid ? `Новый модификатор «${invalid.key || 'без ключа'}»: нужен ключ (${KEY_ERROR.toLowerCase()}) и название` : '';
+	if(edit.nameError || edit.error || isSaving.value) return;
+
+	isSaving.value = true;
 	try {
-		await access.updatePermission(editingId.value!, { name: edit.name.trim(), description: edit.description.trim() || null });
+		const description = edit.description.trim() || null;
+		if(edit.name.trim() !== permission.name || description !== permission.description) {
+			await access.updatePermission(permission.id, { name: edit.name.trim(), description });
+		}
+		for(const modifier of edit.modifiers) {
+			const saved = permission.modifiers.find(m => m.key === modifier.key)!;
+			const changes = { name: modifier.name.trim() || saved.name, description: modifier.description.trim() || null };
+			if(changes.name !== saved.name || changes.description !== saved.description) await access.updateModifier(permission.id, modifier.key, changes);
+		}
+		while(edit.added.length) {
+			const modifier = edit.added[0]!;
+			await access.createModifier(permission.id, { key: modifier.key, name: modifier.name.trim(), description: modifier.description.trim() || null });
+			edit.added.shift();
+		}
 		editingId.value = null;
 	}
 	catch(e) {
 		edit.error = e instanceof Error ? e.message : 'Ошибка запроса';
+	}
+	finally {
+		isSaving.value = false;
 	}
 }
 </script>
@@ -131,6 +247,12 @@ async function saveEdit() {
 			margin: 0;
 			font-size: 28px;
 			line-height: 1.2em;
+		}
+
+		.app-header-actions {
+			display: flex;
+			align-items: center;
+			gap: .7em;
 		}
 	}
 
@@ -218,25 +340,60 @@ async function saveEdit() {
 					&:hover {
 						background: #dbe7ff;
 					}
+
+					&.inactive {
+						background: #f1f5f9;
+						color: #a3a3a3;
+						text-decoration: line-through;
+					}
+				}
+			}
+		}
+	}
+
+	// И в карточке права, и в форме создания
+	.app-edit {
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+
+		.app-edit-grid {
+			display: grid;
+			grid-template-columns: 1fr 2fr;
+			gap: 1em;
+
+			&.wide {
+				grid-template-columns: 1fr 1fr 2fr;
+			}
+		}
+
+		.app-edit-modifiers {
+			display: flex;
+			flex-direction: column;
+			gap: .7em;
+
+			.app-edit-grid {
+				&.added {
+					padding: .5em;
+					border-radius: 8px;
+					background: #f0fdf4;
+				}
+
+				.app-edit-row {
+					display: flex;
+					align-items: flex-end;
+					gap: .5em;
+
+					.app-edit-grow {
+						flex: 1 1 auto;
+					}
 				}
 			}
 		}
 
-		.app-edit {
+		.app-edit-actions {
 			display: flex;
-			flex-direction: column;
-			gap: 1em;
-
-			.app-edit-grid {
-				display: grid;
-				grid-template-columns: 1fr 2fr;
-				gap: 1em;
-			}
-
-			.app-edit-actions {
-				display: flex;
-				gap: .7em;
-			}
+			gap: .7em;
 		}
 	}
 }
