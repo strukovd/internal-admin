@@ -138,9 +138,9 @@ export const useAccessStore = defineStore('access', {
 
 		// ---------- groups ----------
 
-		/** Группы сразу с правами и числом участников */
-		async listGroups(query: ListQuery): Promise<Page<GroupDetails>> {
-			return api().fetch<PageableResponseDTO<GroupDetails>>('/groups', { query });
+		/** Группы сразу с правами и числом участников; permission - только те, кому выдано одно из прав */
+		async listGroups(query: ListQuery & { permission?: string[] }): Promise<Page<GroupDetails>> {
+			return api().fetch<PageableResponseDTO<GroupDetails>>('/groups', { query: { ...query, permission: query.permission?.join(',') } });
 		},
 
 		async getGroup(id: number): Promise<GroupDetails> {

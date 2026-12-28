@@ -32,6 +32,7 @@
 			<div class="agp-filters">
 				<BaseTextBox v-model="filters.find" label="Поиск" placeholder="Название" prependIcon="mdi-magnify" autocomplete="off" @update:modelValue="fetchGroups"/>
 				<BaseAutocomplete v-model="filters.status" label="Статус" :items="statusOptions" @change="fetchGroups"/>
+				<BaseAutocomplete v-if="access.permissions.length" v-model="filters.permission" label="Право" :items="permissionOptions" @change="fetchGroups"/>
 			</div>
 
 			<BaseTable :columns="columns" :rows="groups" :loading="isLoading" @row:click="openGroup">
@@ -100,16 +101,25 @@ const columns = [
 ];
 const statusOptions = [{ key: 'all', value: 'Все' }, { key: 'active', value: 'Активные' }, { key: 'inactive', value: 'Отключённые' }];
 
+// Справочник прав нужен только фильтру: без права PERMISSIONS фильтра просто нет
+const permissionOptions = computed(() => [
+	{ key: '', value: 'Любое' },
+	...access.permissions.map(permission => ({ key: permission.key, value: permission.name })),
+]);
+
 const groups = ref<GroupDetails[]>([]);
 const isLoading = ref(false);
 const isSubmitting = ref(false);
 const isFormVisible = ref(false);
 const error = ref('');
 const formError = ref('');
-const filters = reactive({ find: '', status: 'all' });
+const filters = reactive({ find: '', status: 'all', permission: '' });
 const form = reactive({ name: '', icon: '', description: '' });
 
-onMounted(fetchGroups);
+onMounted(() => {
+	fetchGroups();
+	access.loadPermissions().catch(() => null);
+});
 
 async function fetchGroups() {
 	isLoading.value = true;
@@ -118,6 +128,7 @@ async function fetchGroups() {
 			size: 100,
 			find: filters.find.trim() || undefined,
 			isActive: filters.status === 'all' ? undefined : filters.status === 'active',
+			permission: filters.permission ? [filters.permission] : undefined,
 		});
 		groups.value = result.content;
 	}
