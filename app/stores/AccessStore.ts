@@ -159,12 +159,9 @@ export const useAccessStore = defineStore('access', {
 			await api().fetch(`/groups/${id}`, { method: 'DELETE' });
 		},
 
-		async addMembers(id: number, userIds: number[]): Promise<void> {
-			await api().fetch(`/groups/${id}/users`, { method: 'POST', body: { userIds } });
-		},
-
-		async removeMembers(id: number, userIds: number[]): Promise<void> {
-			await api().fetch(`/groups/${id}/users`, { method: 'DELETE', body: { userIds } });
+		/** Новый состав группы целиком: кого нет в списке - исключаются, пустой список очищает группу */
+		async replaceMembers(id: number, userIds: number[]): Promise<void> {
+			await api().fetch(`/groups/${id}/members`, { method: 'PUT', body: { userIds } });
 		},
 
 		async setGroupPermissions(id: number, permissions: GroupPermission[]): Promise<GroupDetails> {

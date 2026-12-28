@@ -102,25 +102,37 @@
 				</div>
 			</BaseIsland>
 
-			<!-- Участники: users.list?groupId= + добавление и удаление -->
+			<!-- Участники: черновик состава, как у прав - добавленные и убранные видны в таблице, сохраняются одним PUT -->
 			<BaseIsland v-else title="Участники" prependIcon="mdi-account-multiple">
 				<div class="agc-add">
-					<BaseUserPicker v-model="newMemberId" label="Добавить пользователя" :excludeIds="members.map(member => member.id)"/>
-					<BaseButton prependIcon="mdi-account-plus" :disabled="!newMemberId" @click="addMember">Добавить</BaseButton>
+					<BaseUserPicker v-model="newMemberId" label="Добавить пользователя" :excludeIds="memberRows.map(member => member.id)" @select="addMember"/>
 				</div>
 
-				<BaseTable :columns="memberColumns" :rows="members" :loading="isMembersLoading">
+				<BaseTable :columns="memberColumns" :rows="memberRows" :loading="isMembersLoading" :rowStyle="row => memberStyles[memberState(row.id as number)]">
 					<template #cell.name="{ row }">
-						<div class="agc-perm-name">{{ row.name }}</div>
+						<div class="agc-perm-name">
+							{{ row.name }}
+							<span v-if="memberState(row.id as number) === 'added'" class="agc-mark added">будет добавлен</span>
+							<span v-if="memberState(row.id as number) === 'removed'" class="agc-mark removed">будет убран</span>
+						</div>
 						<div class="agc-sub">{{ row.username }}</div>
 					</template>
 					<template #cell.isActive="{ value }">
 						<span :class="['agc-status', { blocked: !value }]">{{ value ? 'Активен' : 'Заблокирован' }}</span>
 					</template>
 					<template #cell.actions="{ row }">
-						<BaseButton variant="secondary" color="#d32f2f" prependIcon="mdi-account-remove" title="Убрать из группы" @click="removeMember(row as AccessUser)"/>
+						<BaseButton v-if="memberState(row.id as number) === 'removed'" variant="secondary" prependIcon="mdi-undo" title="Оставить в группе" @click="removedIds.delete(row.id as number)"/>
+						<BaseButton v-else variant="secondary" color="#d32f2f" prependIcon="mdi-account-remove" title="Убрать из группы" @click="removeMember(row as AccessUser)"/>
 					</template>
 				</BaseTable>
+
+				<div class="agc-matrix-footer">
+					<span class="agc-sub">{{ membersChangedCount ? `Изменено участников: ${membersChangedCount}` : 'Изменений нет' }}</span>
+					<div class="agc-matrix-actions">
+						<BaseButton variant="secondary" prependIcon="mdi-undo" :disabled="!membersChangedCount" @click="resetMembers">Сбросить</BaseButton>
+						<BaseButton prependIcon="mdi-content-save" :disabled="!membersChangedCount || isSaving" @click="saveMembers">Сохранить состав</BaseButton>
+					</div>
+				</div>
 			</BaseIsland>
 		</template>
 	</section>
@@ -269,7 +281,10 @@ async function savePermissions() {
 
 // ---------- участники ----------
 
+/** Сохранённый состав; добавленные и убранные - черновик до «Сохранить состав» */
 const members = ref<AccessUser[]>([]);
+const addedMembers = ref<AccessUser[]>([]);
+const removedIds = ref(new Set<number>());
 const isMembersLoading = ref(false);
 const newMemberId = ref<number | null>(null);
 const memberColumns = [
@@ -292,25 +307,45 @@ async function fetchMembers() {
 	}
 }
 
-async function addMember() {
-	if(!newMemberId.value) return;
-	try {
-		await access.addMembers(groupId, [newMemberId.value]);
-		newMemberId.value = null;
-		await Promise.all([fetchMembers(), fetchGroup()]);
-	}
-	catch(error) {
-		showError(error);
-	}
+// Новые сверху, чтобы добавленного было видно сразу
+const memberRows = computed(() => [...addedMembers.value, ...members.value]);
+const membersChangedCount = computed(() => addedMembers.value.length + removedIds.value.size);
+const memberStyles = { added: { background: '#f0fdf4' }, removed: { background: '#fef2f2', opacity: .6 }, saved: {} };
+
+function memberState(id: number) {
+	if(removedIds.value.has(id)) return 'removed';
+	return addedMembers.value.some(user => user.id === id) ? 'added' : 'saved';
 }
 
-async function removeMember(user: AccessUser) {
+function addMember(user: AccessUser | null) {
+	if(user) addedMembers.value.unshift(user);
+	nextTick(() => newMemberId.value = null); // поле снова пустое, готово к следующему
+}
+
+// Добавленного в черновик просто забываем, сохранённого помечаем
+function removeMember(user: AccessUser) {
+	if(memberState(user.id) === 'added') addedMembers.value = addedMembers.value.filter(added => added.id !== user.id);
+	else removedIds.value.add(user.id);
+}
+
+function resetMembers() {
+	addedMembers.value = [];
+	removedIds.value.clear();
+}
+
+async function saveMembers() {
+	isSaving.value = true;
 	try {
-		await access.removeMembers(groupId, [user.id]);
+		await access.replaceMembers(groupId, memberRows.value.filter(user => !removedIds.value.has(user.id)).map(user => user.id));
+		resetMembers();
 		await Promise.all([fetchMembers(), fetchGroup()]);
+		showSuccess('Состав сохранён. Права участников обновятся при следующем входе или обновлении токена');
 	}
 	catch(error) {
 		showError(error);
+	}
+	finally {
+		isSaving.value = false;
 	}
 }
 
@@ -513,6 +548,20 @@ function showError(error: unknown) {
 
 	.agc-perm-name {
 		font-weight: 600;
+
+		.agc-mark {
+			margin-left: .5em;
+			font-size: .8em;
+			font-weight: 400;
+
+			&.added {
+				color: #058039;
+			}
+
+			&.removed {
+				color: #d32f2f;
+			}
+		}
 	}
 
 	.agc-matrix-footer {
