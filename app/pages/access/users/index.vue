@@ -59,6 +59,7 @@
 
 				<template #cell.actions="{ row }">
 					<div class="aup-actions">
+						<BaseButton variant="secondary" prependIcon="mdi-shield-key" title="Итоговые права" @click="openPermissions(row as AccessUser)"/>
 						<BaseButton variant="secondary" prependIcon="mdi-pencil" title="Изменить" @click="openEdit(row as AccessUser)"/>
 						<BaseButton variant="secondary" color="#1572be" prependIcon="mdi-lock-reset" title="Сбросить пароль" @click="openPassword(row as AccessUser)"/>
 						<BaseButton variant="secondary" color="#d32f2f" :prependIcon="row.isActive ? 'mdi-lock' : 'mdi-account-check'" :title="row.isActive ? 'Заблокировать' : 'Разблокировать'" @click="toggleActive(row as AccessUser)"/>
@@ -169,6 +170,10 @@ async function openEdit(user: AccessUser) {
 	if(!result) return;
 	showSuccess('Изменения сохранены');
 	await fetchUsers();
+}
+
+function openPermissions(user: AccessUser) {
+	$modal.show('UserPermissions', { title: `Права: ${user.name}`, payload: { user } });
 }
 
 async function openPassword(user: AccessUser) {

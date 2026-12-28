@@ -45,6 +45,11 @@ export type AccessGroup = {
 
 export type AccessModifier = { key: string; name: string; description: string | null };
 
+export type GroupPermission = { key: string; level: PermissionLevel; modifiers: string[] };
+
+/** Группа, которой выдано право, и что именно она даёт */
+export type PermissionGroup = Pick<AccessGroup, 'id' | 'name' | 'isActive'> & Omit<GroupPermission, 'key'>;
+
 export type AccessPermission = {
 	id: number;
 	key: string;
@@ -53,7 +58,8 @@ export type AccessPermission = {
 	modifiers: AccessModifier[];
 };
 
-export type GroupPermission = { key: string; level: PermissionLevel; modifiers: string[] };
+/** Итоговое право пользователя: максимум уровня и все модификаторы его активных групп, как в токене */
+export type EffectivePermission = GroupPermission & { name: string; groups: Omit<PermissionGroup, 'isActive'>[] };
 
 export type GroupDetails = AccessGroup & { membersCount: number; permissions: (GroupPermission & { name: string })[] };
 
@@ -103,6 +109,11 @@ export const useAccessStore = defineStore('access', {
 		async listUsers(query: ListQuery & { ids?: number[]; groupId?: number }): Promise<Page<AccessUserListItem>> {
 			const page = await api().fetch<PageableResponseDTO<RawUser & Pick<AccessUserListItem, 'groups'>>>('/users', { query: { ...query, ids: query.ids?.join(',') } });
 			return { content: page.content.map(user => ({ ...toUser(user), groups: user.groups })), pagination: page.pagination };
+		},
+
+		/** Итоговые права и группы, из которых они пришли */
+		async getUserPermissions(id: number): Promise<EffectivePermission[]> {
+			return (await api().fetch<ResponseDTO<EffectivePermission[]>>(`/users/${id}/permissions`)).content;
 		},
 
 		async createUser(dto: { username: string; name: string; position?: string | null; parentId?: number | null; avatar?: string | null; password?: string }): Promise<AccessUser & { generatedPassword?: string }> {
