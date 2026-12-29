@@ -10,7 +10,7 @@
 		<template v-if="group">
 			<!-- Шапка: общие данные группы -->
 			<BaseIsland>
-				<div v-if="!isEditing" class="agc-head">
+				<div class="agc-head">
 					<div class="agc-icon">
 						<BaseIcon :name="group.icon || 'mdi-account-group'" size="1.8em"/>
 					</div>
@@ -22,25 +22,13 @@
 						<div class="agc-sub">{{ group.description || 'без описания' }}</div>
 					</div>
 					<div class="agc-head-actions">
-						<BaseButton variant="secondary" prependIcon="mdi-pencil" @click="startEdit">Изменить</BaseButton>
+						<BaseButton variant="secondary" prependIcon="mdi-pencil" @click="openEdit">Изменить</BaseButton>
 						<BaseButton variant="secondary" :prependIcon="group.isActive ? 'mdi-pause-circle-outline' : 'mdi-play-circle-outline'" @click="toggleActive">
 							{{ group.isActive ? 'Отключить' : 'Включить' }}
 						</BaseButton>
 						<BaseButton variant="secondary" color="#d32f2f" prependIcon="mdi-delete" @click="removeGroup">Удалить</BaseButton>
 					</div>
 				</div>
-
-				<form v-else class="agc-edit" @submit.prevent="saveEdit">
-					<div class="agc-edit-grid">
-						<BaseTextBox v-model="edit.name" label="Название" :error="edit.error"/>
-						<BaseTextBox v-model="edit.icon" label="Иконка" :prependIcon="edit.icon || undefined"/>
-						<BaseTextBox v-model="edit.description" label="Описание"/>
-					</div>
-					<div class="agc-edit-actions">
-						<BaseButton prependIcon="mdi-content-save" @click="saveEdit">Сохранить</BaseButton>
-						<BaseButton variant="secondary" @click="isEditing = false">Отмена</BaseButton>
-					</div>
-				</form>
 			</BaseIsland>
 
 			<BaseTabs v-model="tab" :items="tabs"/>
@@ -147,7 +135,6 @@ import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseTable from '~/components/common/base/BaseTable.vue';
 import BaseTabs from '~/components/common/base/BaseTabs.vue';
-import BaseTextBox from '~/components/common/base/BaseTextBox.vue';
 import { LEVEL_LABELS, PermissionLevel, useAccessStore, type AccessUser, type GroupDetails, type GroupPermission } from '~/stores/AccessStore';
 
 definePageMeta({
@@ -156,6 +143,7 @@ definePageMeta({
 
 const route = useRoute();
 const access = useAccessStore();
+const { $modal } = useNuxtApp();
 const groupId = Number(route.params.id);
 
 const group = ref<GroupDetails | null>(null);
@@ -188,25 +176,9 @@ async function fetchGroup() {
 
 // ---------- шапка ----------
 
-const isEditing = ref(false);
-const edit = reactive({ name: '', icon: '', description: '', error: '' });
-
-function startEdit() {
-	Object.assign(edit, { name: group.value!.name, icon: group.value!.icon ?? '', description: group.value!.description ?? '', error: '' });
-	isEditing.value = true;
-}
-
-async function saveEdit() {
-	edit.error = edit.name.trim() ? '' : 'Обязательное поле';
-	if(edit.error) return;
-	try {
-		await access.updateGroup(groupId, { name: edit.name.trim(), icon: edit.icon.trim() || null, description: edit.description.trim() || null });
-		isEditing.value = false;
-		await fetchGroup();
-	}
-	catch(error) {
-		edit.error = error instanceof Error ? error.message : 'Ошибка запроса';
-	}
+async function openEdit() {
+	const updated = await $modal.show('GroupEdit', { title: `Редактирование: ${group.value!.name}`, payload: { group: group.value }, nonCloseable: true });
+	if(updated) await fetchGroup();
 }
 
 async function toggleActive() {
@@ -221,7 +193,8 @@ async function toggleActive() {
 }
 
 async function removeGroup() {
-	if(!confirm(`Удалить группу «${group.value!.name}»? Участники потеряют её права.`)) return;
+	const confirmed = await $modal.show('ConfirmModal', { payload: { title: 'Удалить группу?', description: `«${group.value!.name}»: участники потеряют её права` } });
+	if(!confirmed) return;
 	try {
 		await access.removeGroup(groupId);
 		await navigateTo('/access/groups');
@@ -440,23 +413,6 @@ function showError(error: unknown) {
 		.agc-head-actions {
 			display: flex;
 			gap: .6em;
-		}
-	}
-
-	.agc-edit {
-		display: flex;
-		flex-direction: column;
-		gap: 1em;
-
-		.agc-edit-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr 2fr;
-			gap: 1em;
-		}
-
-		.agc-edit-actions {
-			display: flex;
-			gap: .7em;
 		}
 	}
 

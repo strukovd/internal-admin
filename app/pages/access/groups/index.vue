@@ -6,7 +6,7 @@
 			<h1 class="agp-title">Группы</h1>
 			<div class="agp-header-actions">
 				<BaseButton variant="secondary" prependIcon="mdi-refresh" :disabled="isLoading" @click="fetchGroups">Обновить</BaseButton>
-				<BaseButton :prependIcon="isFormVisible ? 'mdi-close' : 'mdi-plus'" @click="toggleForm">{{ isFormVisible ? 'Закрыть' : 'Создать группу' }}</BaseButton>
+				<BaseButton prependIcon="mdi-plus" @click="openCreate">Создать группу</BaseButton>
 			</div>
 		</div>
 
@@ -14,19 +14,6 @@
 			<BaseIcon name="mdi-alert-circle" size="1.2em"/>
 			<span>{{ error }}</span>
 		</div>
-
-		<BaseIsland v-if="isFormVisible" title="Новая группа" prependIcon="mdi-account-multiple-plus">
-			<form class="agp-form" @submit.prevent="createGroup">
-				<div class="agp-form-grid">
-					<BaseTextBox v-model="form.name" label="Название" :error="formError"/>
-					<BaseTextBox v-model="form.icon" label="Иконка" placeholder="mdi-account-group" :prependIcon="form.icon || undefined"/>
-					<BaseTextBox v-model="form.description" label="Описание"/>
-				</div>
-				<div class="agp-form-actions">
-					<BaseButton prependIcon="mdi-content-save" :disabled="isSubmitting" @click="createGroup">Создать и настроить права</BaseButton>
-				</div>
-			</form>
-		</BaseIsland>
 
 		<BaseIsland title="Список групп" prependIcon="mdi-account-group">
 			<div class="agp-filters">
@@ -84,13 +71,14 @@ import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseTable from '~/components/common/base/BaseTable.vue';
 import BaseTextBox from '~/components/common/base/BaseTextBox.vue';
-import { LEVEL_LABELS, useAccessStore, type GroupDetails } from '~/stores/AccessStore';
+import { LEVEL_LABELS, useAccessStore, type AccessGroup, type GroupDetails } from '~/stores/AccessStore';
 
 definePageMeta({
 	layout: 'sidebar'
 });
 
 const access = useAccessStore();
+const { $modal } = useNuxtApp();
 
 const columns = [
 	{ key: 'name', label: 'Группа' },
@@ -109,12 +97,8 @@ const permissionOptions = computed(() => [
 
 const groups = ref<GroupDetails[]>([]);
 const isLoading = ref(false);
-const isSubmitting = ref(false);
-const isFormVisible = ref(false);
 const error = ref('');
-const formError = ref('');
 const filters = reactive({ find: '', status: 'all', permission: '' });
-const form = reactive({ name: '', icon: '', description: '' });
 
 onMounted(() => {
 	fetchGroups();
@@ -140,27 +124,10 @@ async function fetchGroups() {
 	}
 }
 
-function toggleForm() {
-	isFormVisible.value = !isFormVisible.value;
-	Object.assign(form, { name: '', icon: '', description: '' });
-	formError.value = '';
-}
-
-async function createGroup() {
-	formError.value = form.name.trim() ? '' : 'Обязательное поле';
-	if(formError.value) return;
-
-	isSubmitting.value = true;
-	try {
-		const group = await access.createGroup({ name: form.name.trim(), icon: form.icon.trim() || null, description: form.description.trim() || null });
-		await navigateTo(`/access/groups/${group.id}`);
-	}
-	catch(e) {
-		formError.value = e instanceof Error ? e.message : 'Ошибка запроса';
-	}
-	finally {
-		isSubmitting.value = false;
-	}
+// Новая группа без прав бесполезна - сразу в её карточку, настраивать
+async function openCreate() {
+	const group: AccessGroup | null = await $modal.show('GroupEdit', { title: 'Новая группа', nonCloseable: true });
+	if(group) await navigateTo(`/access/groups/${group.id}`);
 }
 
 function openGroup(row: Record<string, unknown>) {
@@ -202,18 +169,6 @@ function openGroup(row: Record<string, unknown>) {
 		background: #f8e7e7;
 		color: #d32f2f;
 		font-size: 13px;
-	}
-
-	.agp-form {
-		display: flex;
-		flex-direction: column;
-		gap: 1em;
-
-		.agp-form-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr 2fr;
-			gap: 1em;
-		}
 	}
 
 	.agp-filters {
