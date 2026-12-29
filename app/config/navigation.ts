@@ -53,6 +53,7 @@ export const ENTITIES = {
 	TRIPS_CALENDAR: { title: 'Изменить дату', link: '/trips/calendar', icon: 'mdi-calendar', disabled: true },
 	TRIPS_ASSIGN: { title: 'Назначить задачу', link: '/trips/assign', icon: 'mdi-account-check', disabled: true },
 
+	APPS: { title: 'Приложения', link: '/access/apps', icon: 'mdi-apps', permission: 'APPS', aliases: ['клиенты', 'программы', 'портал', 'вход'] },
 	USERS: { title: 'Пользователи', link: '/access/users', icon: 'mdi-account', permission: 'USERS', aliases: ['сотрудники', 'работники', 'учётные записи', 'аккаунты', 'логины'] },
 	GROUPS: { title: 'Группы', link: '/access/groups', icon: 'mdi-account-group', permission: 'GROUPS', aliases: ['роли', 'отделы'] },
 	PERMISSIONS: { title: 'Права', link: '/access/permissions', icon: 'mdi-shield-key', permission: 'PERMISSIONS', aliases: ['разрешения', 'доступы'] },
@@ -67,7 +68,7 @@ export const SECTIONS = {
 	meter: { title: 'Массовая замена', icon: 'mdi-account-multiple', items: ['METER_CREATE_USER', 'METER_UPLOAD'], aliases: ['счётчики', 'контролёры', 'meter-app'] },
 	portal: { title: 'Портал', icon: 'mdi-web', items: ['PORTAL'] },
 	trips: { title: 'Маршруты', icon: 'mdi-map-marker', items: ['TRIPS_REPLACE_USER', 'TRIPS_CANCEL_OLD', 'TRIPS_CALENDAR', 'TRIPS_ASSIGN'] },
-	access: { title: 'Доступ', icon: 'mdi-shield-account', items: ['USERS', 'GROUPS', 'PERMISSIONS'], aliases: ['безопасность', 'авторизация'] },
+	access: { title: 'Доступ', icon: 'mdi-shield-account', items: ['APPS', 'USERS', 'GROUPS', 'PERMISSIONS'], aliases: ['безопасность', 'авторизация'] },
 } satisfies Record<string, NavSection>;
 
 export type SectionKey = keyof typeof SECTIONS;

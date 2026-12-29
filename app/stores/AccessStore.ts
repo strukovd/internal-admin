@@ -65,6 +65,17 @@ export type EffectivePermission = GroupPermission & { name: string; groups: Omit
 
 export type GroupDetails = AccessGroup & { membersCount: number; permissions: (GroupPermission & { name: string })[] };
 
+/** Приложение-клиент, из которого входят (portal, админка): key передаётся при входе и попадает в токен */
+export type AccessApp = {
+	id: number;
+	key: string;
+	name: string;
+	description: string | null;
+	/** Отключённое - вход и refresh из него не работают */
+	isActive: boolean;
+	created: string;
+};
+
 /** Пользователь в списке: с группами, в которых состоит */
 export type AccessUserListItem = AccessUser & { groups: Pick<AccessGroup, 'id' | 'name'>[] };
 
@@ -217,6 +228,21 @@ export const useAccessStore = defineStore('access', {
 			const modifier = this.permissions.find(p => p.id === id)?.modifiers.find(m => m.key === key);
 			if(modifier) Object.assign(modifier, updated);
 			return updated;
+		},
+
+		// ---------- apps ----------
+
+		async listApps(query: ListQuery): Promise<Page<AccessApp>> {
+			return api().fetch<PageableResponseDTO<AccessApp>>('/apps', { query });
+		},
+
+		/** Ключ задаётся один раз: его передают клиенты при входе */
+		async createApp(dto: { key: string; name: string; description?: string | null }): Promise<AccessApp> {
+			return (await api().fetch<ResponseDTO<AccessApp>>('/apps', { method: 'POST', body: dto })).content;
+		},
+
+		async updateApp(id: number, dto: Partial<Pick<AccessApp, 'name' | 'description' | 'isActive'>>): Promise<AccessApp> {
+			return (await api().fetch<ResponseDTO<AccessApp>>(`/apps/${id}`, { method: 'PATCH', body: dto })).content;
 		},
 	},
 });
