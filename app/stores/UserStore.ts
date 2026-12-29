@@ -37,6 +37,12 @@ export const useUserStore = defineStore('user', {
 			return true;
 		},
 
+		/** Смена своего пароля: $auth сохранит новую пару токенов, сессии на других устройствах сервер отзовёт */
+		async changePassword(currentPassword: string, newPassword: string) {
+			await useNuxtApp().$auth.changePassword(currentPassword, newPassword);
+			this.loadFromStorage();
+		},
+
 		loadFromStorage() {
 			const auth = useNuxtApp().$auth;
 			this.token = auth.isAuthenticated ? auth.token : null;

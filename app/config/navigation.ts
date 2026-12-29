@@ -29,7 +29,7 @@ export type NavSection = {
 export const ENTITIES = {
 	TARIFFS: { title: 'Тарифы', link: '/tariffs', icon: 'mdi-currency-usd', aliases: ['цены', 'ставки', 'ндс', 'нсп'] },
 	BILLS_UPLOAD: { title: 'Онлайн квитанции', link: '/bills/upload', icon: 'mdi-invoice-text-multiple', aliases: ['счета', 'платёжки', 'excel'] },
-	SETTINGS: { title: 'Настройки', link: '/settings', icon: 'mdi-cog', disabled: true },
+	SETTINGS: { title: 'Настройки', link: '/settings', icon: 'mdi-cog', aliases: ['пароль', 'профиль', 'учётная запись'] },
 	LOGOUT: { title: 'Выход', link: '/logout', icon: 'mdi-logout', disabled: true },
 
 	CLIENTS: { title: 'Поиск абонентов', link: '/clients', icon: 'mdi-account-search', disabled: true },

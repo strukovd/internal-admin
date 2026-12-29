@@ -138,10 +138,17 @@ function createAuthInstance(options: InstanceOptions) {
 		}
 	}
 
+	/** Смена своего пароля. Сервер отзывает прочие сессии, а текущей выдаёт новую пару токенов - сохраняем её, иначе вылетим сами */
+	async function changePassword(currentPassword: string, newPassword: string) {
+		const body = await fetch<ResponseDTO<TokenDTO>>('/security/password', { method: 'PUT', body: { currentPassword, newPassword } });
+		saveTokens(body.content);
+	}
+
 	return {
 		login,
 		logout,
 		fetch,
+		changePassword,
 		/** Access JWT (может быть просрочен - fetch() обновит его сам) */
 		get token() {
 			return localStorage.getItem('token');

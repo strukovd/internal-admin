@@ -14,7 +14,9 @@
 			<section style="display:flex; gap:1em;">
 				<BaseIcon name="mdi-bell" size="20" style="color:#525252;"/>
 				<BaseIcon name="mdi-help-circle-outline" size="20" style="color:#525252;"/>
-				<BaseIcon name="mdi-cog" size="20" style="color:#525252;"/>
+				<NuxtLink to="/settings" title="Настройки" style="display:flex; color:#525252;">
+					<BaseIcon name="mdi-cog" size="20"/>
+				</NuxtLink>
 			</section>
 			<section class="user-box" style="display:flex; align-items:center; gap:.5em;">
 				<!-- <img src="/img/user-avatar.png" alt="Аватар пользователя" /> -->
