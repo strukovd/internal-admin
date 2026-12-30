@@ -3,9 +3,9 @@
 		<NavBreadcrumbs/>
 		<h1 class="stp-title">Настройки</h1>
 
-		<div v-if="saved" class="stp-message">
-			<BaseIcon name="mdi-check-circle" size="1.2em"/>
-			<span>Пароль изменён. На других устройствах нужно войти заново</span>
+		<div v-if="message" :class="['stp-message', message.type]">
+			<BaseIcon :name="message.type === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle'" size="1.2em"/>
+			<span>{{ message.text }}</span>
 		</div>
 
 		<BaseIsland>
@@ -27,6 +27,32 @@
 				<BaseButton variant="secondary" prependIcon="mdi-lock-reset" @click="openPassword">Сменить пароль</BaseButton>
 			</div>
 		</BaseIsland>
+
+		<BaseIsland>
+			<div class="stp-row header">
+				<div>
+					<h2 class="stp-caption">Двухфакторная защита (2FA)</h2>
+					<div class="stp-hint">Код спрашивается перед опасными действиями: смена чужого пароля, блокировка, права групп и т.п.</div>
+				</div>
+				<BaseButton variant="secondary" prependIcon="mdi-plus" @click="addMethod">Привязать способ</BaseButton>
+			</div>
+
+			<div v-if="methodsLoading" class="stp-hint">Загрузка...</div>
+			<div v-else-if="!methods.length" class="stp-empty">Способов нет: опасные действия будут недоступны</div>
+			<div v-for="method of methods" :key="method.id" class="stp-row">
+				<div>
+					<div class="stp-name">
+						{{ method.label || 'Без названия' }}
+						<code class="stp-type">{{ method.type }}</code>
+					</div>
+					<div class="stp-hint">
+						Привязан {{ new Date(method.created).toLocaleDateString('ru-RU') }},
+						{{ method.lastUsedAt ? `использован ${new Date(method.lastUsedAt).toLocaleString('ru-RU')}` : 'ещё не использовался' }}
+					</div>
+				</div>
+				<BaseButton variant="secondary" color="#d32f2f" prependIcon="mdi-link-variant-off" @click="removeMethod(method)">Отвязать</BaseButton>
+			</div>
+		</BaseIsland>
 	</section>
 </template>
 
@@ -35,18 +61,61 @@ import NavBreadcrumbs from '~/components/NavBreadcrumbs.vue';
 import BaseButton from '~/components/common/base/BaseButton.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
+import type { MfaMethod } from '~/plugins/auth';
 
 definePageMeta({
 	layout: 'sidebar'
 });
 
-const { $modal } = useNuxtApp();
+const { $modal, $auth } = useNuxtApp();
 const userStore = useUserStore();
 const user = computed(() => userStore.userData);
-const saved = ref(false);
+const message = ref<{ type: 'success' | 'error'; text: string } | null>(null);
+const methods = ref<MfaMethod[]>([]);
+const methodsLoading = ref(false);
+
+onMounted(fetchMethods);
+
+async function fetchMethods() {
+	methodsLoading.value = true;
+	try {
+		methods.value = await $auth.mfaMethods();
+	}
+	catch(error) {
+		message.value = { type: 'error', text: error instanceof Error ? error.message : 'Ошибка запроса' };
+	}
+	finally {
+		methodsLoading.value = false;
+	}
+}
 
 async function openPassword() {
-	saved.value = await $modal.show('PasswordChange', { title: 'Смена пароля', nonCloseable: true }) === true;
+	if(await $modal.show('PasswordChange', { title: 'Смена пароля', nonCloseable: true }) !== true) return;
+	message.value = { type: 'success', text: 'Пароль изменён. На других устройствах нужно войти заново' };
+}
+
+async function addMethod() {
+	const added: MfaMethod | null = await $modal.show('MfaMethodAdd', { title: 'Привязка способа 2FA', nonCloseable: true });
+	if(!added) return;
+	message.value = { type: 'success', text: `Способ «${added.label || added.type}» привязан` };
+	await fetchMethods();
+}
+
+async function removeMethod(method: MfaMethod) {
+	const last = methods.value.length === 1;
+	const confirmed = await $modal.show('ConfirmModal', { payload: {
+		title: 'Отвязать способ?',
+		description: `«${method.label || method.type}»${last ? ': это последний способ, опасные действия станут недоступны' : ''}`,
+	} });
+	if(!confirmed) return;
+	try {
+		await $auth.removeMfaMethod(method.id);
+		message.value = { type: 'success', text: `Способ «${method.label || method.type}» отвязан` };
+		await fetchMethods();
+	}
+	catch(error) {
+		message.value = { type: 'error', text: error instanceof Error ? error.message : 'Ошибка запроса' };
+	}
 }
 </script>
 
@@ -69,9 +138,17 @@ async function openPassword() {
 		gap: 8px;
 		padding: 10px 12px;
 		border-radius: 8px;
-		background: #e7f8ef;
-		color: #058039;
 		font-size: 13px;
+
+		&.success {
+			background: #e7f8ef;
+			color: #058039;
+		}
+
+		&.error {
+			background: #f8e7e7;
+			color: #d32f2f;
+		}
 	}
 
 	.stp-caption {
@@ -94,6 +171,15 @@ async function openPassword() {
 		}
 	}
 
+	.stp-hint {
+		color: #737373;
+		font-size: .9em;
+	}
+
+	.stp-empty {
+		color: #737373;
+	}
+
 	.stp-row {
 		display: flex;
 		align-items: center;
@@ -103,13 +189,28 @@ async function openPassword() {
 		padding-top: 1.2em;
 		border-top: 1px solid #e5e5e5;
 
-		.stp-name {
-			font-weight: 600;
+		&.header {
+			margin: 0 0 1em;
+			padding: 0;
+			border: none;
+
+			.stp-caption {
+				margin-bottom: .2em;
+			}
 		}
 
-		.stp-hint {
-			color: #737373;
-			font-size: .9em;
+		.stp-name {
+			font-weight: 600;
+
+			.stp-type {
+				margin-left: .5em;
+				padding: .1em .5em;
+				border-radius: 4px;
+				background: #f1f5f9;
+				color: #64748b;
+				font-size: .8em;
+				font-weight: 400;
+			}
 		}
 	}
 }

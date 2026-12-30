@@ -32,6 +32,10 @@ export type AccessUser = {
 	/** Последняя активность: вход или refresh (точность ~15 мин) */
 	lastSeenAt: string | null;
 	created: string;
+	/** Привязан хотя бы один способ 2FA (только в списке) */
+	mfaEnabled?: boolean;
+	/** До какого времени заблокирован ввод кода 2FA, если сейчас заблокирован (только в списке) */
+	mfaLockedUntil?: string | null;
 };
 
 export type AccessGroup = {
@@ -155,6 +159,16 @@ export const useAccessStore = defineStore('access', {
 
 		async setUserPassword(id: number, password: string): Promise<void> {
 			await api().fetch(`/users/${id}/password`, { method: 'PUT', body: { password } });
+		},
+
+		/** Отвязать все способы 2FA (потерян телефон) и снять блокировку ввода кода */
+		async resetUserMfa(id: number): Promise<void> {
+			await api().fetch(`/users/${id}/mfa`, { method: 'DELETE' });
+		},
+
+		/** Отозвать refresh-токены: на всех устройствах придётся войти заново */
+		async revokeUserSessions(id: number): Promise<void> {
+			await api().fetch(`/users/${id}/sessions`, { method: 'DELETE' });
 		},
 
 		async removeUser(id: number): Promise<void> {

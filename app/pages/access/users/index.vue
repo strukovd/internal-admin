@@ -62,6 +62,8 @@
 						<BaseButton variant="secondary" prependIcon="mdi-shield-key" title="Итоговые права" @click="openPermissions(row as AccessUser)"/>
 						<BaseButton variant="secondary" prependIcon="mdi-pencil" title="Изменить" @click="openEdit(row as AccessUser)"/>
 						<BaseButton variant="secondary" color="#1572be" prependIcon="mdi-lock-reset" title="Сбросить пароль" @click="openPassword(row as AccessUser)"/>
+						<BaseButton v-if="row.mfaEnabled" variant="secondary" color="#1572be" prependIcon="mdi-shield-off-outline" title="Сбросить 2FA" @click="resetMfa(row as AccessUser)"/>
+						<BaseButton variant="secondary" color="#d32f2f" prependIcon="mdi-logout-variant" title="Завершить сессии" @click="revokeSessions(row as AccessUser)"/>
 						<BaseButton variant="secondary" color="#d32f2f" :prependIcon="row.isActive ? 'mdi-lock' : 'mdi-account-check'" :title="row.isActive ? 'Заблокировать' : 'Разблокировать'" @click="toggleActive(row as AccessUser)"/>
 						<BaseButton variant="secondary" color="#7622c2" prependIcon="mdi-delete" title="Удалить" @click="removeUser(row as AccessUser)"/>
 					</div>
@@ -186,6 +188,31 @@ async function toggleActive(user: AccessUser) {
 		await access.setUserActive(user.id, !user.isActive);
 		showSuccess(user.isActive ? `${user.username} заблокирован` : `${user.username} разблокирован`);
 		await fetchUsers();
+	}
+	catch(error) {
+		showError(error);
+	}
+}
+
+async function resetMfa(user: AccessUser) {
+	const confirmed = await $modal.show('ConfirmModal', { payload: { title: 'Сбросить 2FA?', description: `${user.name} (${user.username}): все способы будут отвязаны, блокировка ввода кода снята` } });
+	if(!confirmed) return;
+	try {
+		await access.resetUserMfa(user.id);
+		showSuccess(`2FA ${user.username} сброшена`);
+		await fetchUsers();
+	}
+	catch(error) {
+		showError(error);
+	}
+}
+
+async function revokeSessions(user: AccessUser) {
+	const confirmed = await $modal.show('ConfirmModal', { payload: { title: 'Завершить сессии?', description: `${user.name} (${user.username}): на всех устройствах придётся войти заново` } });
+	if(!confirmed) return;
+	try {
+		await access.revokeUserSessions(user.id);
+		showSuccess(`Сессии ${user.username} завершены`);
 	}
 	catch(error) {
 		showError(error);

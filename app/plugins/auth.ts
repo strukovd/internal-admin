@@ -15,8 +15,13 @@ export type UserData = {
 export type ResponseDTO<T> = { success: true; content: T };
 export type PageableResponseDTO<T> = ResponseDTO<T[]> & { pagination: { page: number; size: number; totalElements: number; totalPages: number } };
 type TokenDTO = { userData: UserData; accessToken: string; refreshToken: string; expiresIn: number };
+export type MfaMethodType = 'STUB' | 'TOTP' | 'TELEGRAM' | 'SMS';
+export type MfaMethod = { id: number; type: MfaMethodType; label: string | null; created: string; lastUsedAt: string | null };
+/** Причины отказа 2FA (error.reason в ответе) */
+export type MfaReason = 'MFA_REQUIRED' | 'MFA_NOT_ENROLLED' | 'MFA_INVALID_CODE' | 'MFA_LOCKED';
+/** Ответ с ошибкой: { success: false, message, error?: { reason } }. message - для человека, reason - для кода */
 export class AuthError extends Error {
-	constructor(readonly status: number, message: string) {
+	constructor(readonly status: number, message: string, readonly reason?: string) {
 		super(message);
 	}
 }
@@ -27,6 +32,12 @@ export type InstanceOptions = {
 	app: string;
 	/** Действия, когда продлить сессию (через refresh) не получилось */
 	onKick?: () => void;
+	/**
+	 * Методу нужен токен, повышенный через 2FA: спросить код и вызвать elevate(code).
+	 * true - повышено, исходный запрос повторяется; false - отказ, запрос падает с MFA_REQUIRED.
+	 * Без хука ошибка просто уходит вызывающему.
+	 */
+	onMfaRequired?: () => Promise<boolean>;
 };
 
 /*
@@ -44,7 +55,10 @@ export type InstanceOptions = {
  *   - на 401 - одно обновление и повтор запроса;
  *   - обновление не прошло (refresh истёк/отозван) - токены удаляются, вызывается onSessionEnd (обычно переход на вход);
  *   - параллельные запросы ждут одно общее обновление, а не шлют refresh каждый;
- *   - 403 - не выход: прав не хватает, ошибку показывает вызывающий.
+ *   - 403 - не выход: прав не хватает, ошибку показывает вызывающий;
+ *   - 403 с error.reason MFA_REQUIRED - методу нужен повышенный токен: onMfaRequired спрашивает код (один раз на все
+ *     параллельные запросы), elevate() подменяет access, запрос повторяется. Повышенный access живёт недолго,
+ *     своего refresh у него нет: следующий refresh выдаст обычный.
  *
  * Пример:
  *   const auth = createAuthInstance({ baseURL: 'http://auth-handler:5555/api/v1', app: 'INTERNAL_ADMIN', onSessionEnd: () => router.push('/login') });
@@ -55,6 +69,7 @@ export type InstanceOptions = {
 function createAuthInstance(options: InstanceOptions) {
 	const fetcher = ofetch.create({ baseURL: options.baseURL });
 	let refreshing: Promise<void> | null = null;
+	let elevating: Promise<boolean> | null = null;
 
 	function saveTokens(result: TokenDTO) {
 		localStorage.setItem('token', result.accessToken);
@@ -86,7 +101,7 @@ function createAuthInstance(options: InstanceOptions) {
 			if(!(e instanceof FetchError)) throw e;
 			const status = e.status ?? 0;
 			const message = e.data?.message ?? (status ? `Ошибка запроса (${status})` : 'Сервер авторизации недоступен');
-			throw new AuthError(status, message);
+			throw new AuthError(status, message, e.data?.error?.reason);
 		}
 	}
 
@@ -121,6 +136,18 @@ function createAuthInstance(options: InstanceOptions) {
 
 	/** Запрос к API с access-токеном; возвращает тело ответа ({ success, content, pagination? }) */
 	async function fetch<T>(url: string, init: FetchOptions<'json'> = {}): Promise<T> {
+		try {
+			return await fetchWithRefresh<T>(url, init);
+		}
+		catch(e) {
+			if(!(e instanceof AuthError) || e.reason !== 'MFA_REQUIRED' || !options.onMfaRequired) throw e;
+			elevating ??= options.onMfaRequired().finally(() => elevating = null);
+			if(!(await elevating)) throw e;
+			return fetchWithRefresh<T>(url, init);
+		}
+	}
+
+	async function fetchWithRefresh<T>(url: string, init: FetchOptions<'json'>): Promise<T> {
 		if(!localStorage.getItem('refresh')) {
 			kick();
 			throw new AuthError(401, 'Требуется авторизация');
@@ -144,11 +171,37 @@ function createAuthInstance(options: InstanceOptions) {
 		saveTokens(body.content);
 	}
 
+	/** Повышение через 2FA: короткоживущий access подменяет текущий, refresh остаётся прежним */
+	async function elevate(code: string) {
+		const body = await fetch<ResponseDTO<{ accessToken: string; expiresIn: number }>>('/security/mfa/elevate', { method: 'POST', body: { code } });
+		localStorage.setItem('token', body.content.accessToken);
+		localStorage.setItem('expiresAt', String(Date.now() + body.content.expiresIn * 1000));
+	}
+
+	/** Свои способы 2FA */
+	async function mfaMethods() {
+		return (await fetch<ResponseDTO<MfaMethod[]>>('/security/mfa/methods')).content;
+	}
+
+	/** Привязать способ: пароль - против чужой открытой вкладки, код - что способ рабочий. Второй и следующие - с повышением */
+	async function addMfaMethod(dto: { type: MfaMethodType; code: string; currentPassword: string; label?: string }) {
+		return (await fetch<ResponseDTO<MfaMethod>>('/security/mfa/methods', { method: 'POST', body: dto })).content;
+	}
+
+	/** Отвязать свой способ (с повышением) */
+	async function removeMfaMethod(id: number) {
+		await fetch(`/security/mfa/methods/${id}`, { method: 'DELETE' });
+	}
+
 	return {
 		login,
 		logout,
 		fetch,
 		changePassword,
+		elevate,
+		mfaMethods,
+		addMfaMethod,
+		removeMfaMethod,
 		/** Access JWT (может быть просрочен - fetch() обновит его сам) */
 		get token() {
 			return localStorage.getItem('token');
@@ -169,7 +222,7 @@ function createAuthInstance(options: InstanceOptions) {
 	};
 }
 
-/** $auth - клиент auth-handler: вход, токены, запросы к /users, /groups, /permissions */
+/** $auth - клиент auth-handler: вход, токены, 2FA, запросы к /users, /groups, /permissions */
 export default defineNuxtPlugin(() => {
 	const config = useRuntimeConfig();
 
@@ -180,6 +233,8 @@ export default defineNuxtPlugin(() => {
 			useUserStore().reset();
 			navigateTo('/login');
 		},
+		// Модалка ввода кода сама вызывает elevate; $modal к этому моменту уже подключён
+		onMfaRequired: async () => await useNuxtApp().$modal.show('MfaCode', { title: 'Подтверждение действия', nonCloseable: true }) === true,
 	});
 
 	return {

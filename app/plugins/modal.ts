@@ -4,6 +4,8 @@ type ModalPlugin = {
 	closeAll: () => void;
 }
 export type ModalModel = {
+	/** Уникален на каждое открытие: ключ рендера, чтобы новая модалка не унаследовала состояние закрытой */
+	id: number;
 	template: string;
 	options?: ModalOptions;
 
@@ -29,12 +31,14 @@ declare module '#app' {
 
 
 export default defineNuxtPlugin((nuxtApp) => {
+	let lastId = 0;
 	const modal: ModalPlugin = {
 		show: (template: string, options?: ModalOptions) => {
 			return new Promise<any>((resolve, reject) => {
 			const appStore = useAppStore();
 			if (appStore) {
 				appStore.modals.push({
+				id: ++lastId,
 				template,
 				options,
 				resolve,

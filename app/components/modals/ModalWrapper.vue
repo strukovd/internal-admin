@@ -18,37 +18,37 @@
 			</div>
 		</Transition>
 
-		<Transition name="modal-window">
-			<div v-if="modalComponent && !loading" class="modal-window">
-				<header v-if="visibleModal.options?.title" class="modal-header">
-					<h3 class="modal-title">
-						<!-- TODO: <v-icon v-if="visibleModal.options?.icon" color="cornflowerblue" :icon="visibleModal.options?.icon" size="1.2em"/> -->
-						<span class="modal-title-text">{{ visibleModal.options.title }}</span>
-					</h3>
-				</header>
-				<main class="main">
-					<component :is="modalComponent" :payload="visibleModal.options?.payload"></component>
-				</main>
-			</div>
-		</Transition>
+		<!-- Смонтирован весь стек: нижние модалки скрыты, но хранят состояние (введённые данные, ожидающий запрос) -->
+		<template v-for="(modal, index) in appStore.modals" :key="modal.id">
+			<Transition name="modal-window">
+				<div v-if="components.get(modal.template)" v-show="index === appStore.modals.length - 1 && !loading" class="modal-window">
+					<header v-if="modal.options?.title" class="modal-header">
+						<h3 class="modal-title">
+							<BaseIcon v-if="modal.options?.icon" :name="modal.options.icon"/>
+							<span class="modal-title-text">{{ modal.options.title }}</span>
+						</h3>
+					</header>
+					<main class="main">
+						<component :is="components.get(modal.template)" :payload="modal.options?.payload"></component>
+					</main>
+				</div>
+			</Transition>
+		</template>
 	</div>
 </template>
 
 <script lang="ts" setup>
 import type { Component } from 'vue';
+import BaseIcon from '../common/base/BaseIcon.vue';
 
 const appStore = useAppStore();
-const visibleModal: any = computed(() => appStore.modals[appStore.modals.length-1] ?? {});
+const topModal = computed(() => appStore.modals.at(-1));
 const modalLoaders = import.meta.glob('./*.vue');
-const modalComponentCache = new Map<string, Component>();
-const modalComponent = shallowRef<Component | null>(null);
+/** Загруженные компоненты модалок по шаблону */
+const components = shallowReactive(new Map<string, Component>());
 const loading = ref(false);
 
-async function loadModalComponent(template?: string) {
-	if (!template) return null;
-	const cached = modalComponentCache.get(template);
-	if (cached) return cached;
-
+async function loadModalComponent(template: string) {
 	const candidates = [
 		`./${template}.vue`,
 		`./${template}Modal.vue`
@@ -57,34 +57,20 @@ async function loadModalComponent(template?: string) {
 	if (!loaderKey) return null;
 
 	const loaded = await (modalLoaders[loaderKey] as () => Promise<{ default: Component }>)();
-	const component = loaded.default;
-	modalComponentCache.set(template, component);
-	return component;
+	return loaded.default;
 }
 
-// Триггер загрузки модалок
-watch(() => visibleModal.value?.template, async (template) => {
-	modalComponent.value = null;
-	if (!template) { // если шаблон не указан
-		loading.value = false;
-		return;
-	}
-
-	// пытаемся найти модалку в кэше
-	const cached = modalComponentCache.get(template);
-	if (cached) { // если в кэше нашли, используем её
-		modalComponent.value = cached;
+// Триггер загрузки модалок: нижние в стеке уже загружены, грузим только верхнюю
+watch(() => topModal.value?.template, async (template) => {
+	if (!template || components.has(template)) { // шаблон не указан или уже в кэше
 		loading.value = false;
 		return;
 	}
 
 	loading.value = true;
 	const component = await loadModalComponent(template);
-
-	if (template !== visibleModal.value?.template) return;
-
-	modalComponent.value = component;
-	loading.value = false;
+	if (component) components.set(template, component);
+	if (template === topModal.value?.template) loading.value = false;
 }, { immediate: true });
 
 // Блокировка прокрутки страницы под модалкой
@@ -100,7 +86,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 function close() {
-	if( !visibleModal.value?.options?.nonCloseable ) {
+	if( !topModal.value?.options?.nonCloseable ) {
 		const modal = appStore.modals.pop();
 		modal?.resolve?.(false);
 	}
