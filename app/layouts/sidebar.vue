@@ -25,13 +25,13 @@
 					<div class="role" style="color:#737373; font-size:.8rem;">{{ userStore.userData?.position || 'Должность не указана' }}</div>
 				</div>
 				<!-- Токен повышен через 2FA: золотое кольцо и сколько осталось -->
-				<span v-if="elevatedLeft" class="user-mfa" :title="`Опасные действия без кода 2FA до ${new Date(userStore.elevatedUntil!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`">
-					<BaseIcon name="mdi-shield-check" size="14"/>
-					2FA {{ Math.floor(elevatedLeft / 60) }}:{{ String(elevatedLeft % 60).padStart(2, '0') }}
-				</span>
-				<div>
-					<div :class="['user-avatar', { elevated: elevatedLeft }]" style="background: #2563ea; color:#feffff; padding:.3em; border-radius:50%; font-weight: 700; line-height:2em; width:2em; aspect-ratio:1/1; text-align:center;">{{ userInitial }}</div>
-				</div>
+				<BaseAvatar size="2.6em" :name="userStore.userData?.name" :ring="elevatedLeft ? '#e0a800' : undefined">
+					<template v-if="elevatedLeft" #badge>
+						<span class="user-mfa" :title="`Опасные действия без кода 2FA до ${new Date(userStore.elevatedUntil!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`">
+							{{ Math.floor(elevatedLeft / 60) }}:{{ String(elevatedLeft % 60).padStart(2, '0') }}
+						</span>
+					</template>
+				</BaseAvatar>
 				<BaseIcon @click="logout" name="mdi-logout" size="20" style="color:#a3a3a3;"/>
 			</section>
 		</header>
@@ -46,13 +46,13 @@
 
 <script lang="ts" setup>
 import BaseButton from '~/components/common/base/BaseButton.vue';
+import BaseAvatar from '~/components/common/base/BaseAvatar.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import NavSearch from '~/components/NavSearch.vue';
 import Sidebar from '~/components/Sidebar.vue';
 
 const userStore = useUserStore();
 const searchInput = ref<any>(null);
-const userInitial = computed(() => userStore.userData?.name?.[0]?.toUpperCase() || 'А');
 
 // Часы для индикатора 2FA: тикают, только пока токен повышен
 const now = ref(Date.now());
@@ -122,22 +122,13 @@ function enableAutofocus() {
 
 		.user-box {
 			.user-mfa {
-				display: flex;
-				align-items: center;
-				gap: .3em;
-				padding: .2em .6em;
+				padding: .1em .45em;
 				border-radius: 999px;
-				background: #fdf3d7;
-				color: #8a6100;
-				font-size: .8rem;
+				background: #e0a800;
+				color: #ffffff;
+				font-size: .65rem;
 				font-weight: 700;
 				font-variant-numeric: tabular-nums;
-			}
-
-			.user-avatar {
-				&.elevated {
-					box-shadow: 0 0 0 2px #f6f7fb, 0 0 0 4px #e0a800;
-				}
 			}
 		}
 	}
