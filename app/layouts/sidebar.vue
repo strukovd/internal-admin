@@ -24,8 +24,13 @@
 					<div class="name" style="color:#171717; font-size:.9rem; font-weight:700;">{{ userStore.userData?.name || 'Admin' }}</div>
 					<div class="role" style="color:#737373; font-size:.8rem;">{{ userStore.userData?.position || 'Должность не указана' }}</div>
 				</div>
+				<!-- Токен повышен через 2FA: золотое кольцо и сколько осталось -->
+				<span v-if="elevatedLeft" class="user-mfa" :title="`Опасные действия без кода 2FA до ${new Date(userStore.elevatedUntil!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`">
+					<BaseIcon name="mdi-shield-check" size="14"/>
+					2FA {{ Math.floor(elevatedLeft / 60) }}:{{ String(elevatedLeft % 60).padStart(2, '0') }}
+				</span>
 				<div>
-					<div style="background: #2563ea; color:#feffff; padding:.3em; border-radius:50%; font-weight: 700; line-height:2em; width:2em; aspect-ratio:1/1; text-align:center;">{{ userInitial }}</div>
+					<div :class="['user-avatar', { elevated: elevatedLeft }]" style="background: #2563ea; color:#feffff; padding:.3em; border-radius:50%; font-weight: 700; line-height:2em; width:2em; aspect-ratio:1/1; text-align:center;">{{ userInitial }}</div>
 				</div>
 				<BaseIcon @click="logout" name="mdi-logout" size="20" style="color:#a3a3a3;"/>
 			</section>
@@ -48,6 +53,18 @@ import Sidebar from '~/components/Sidebar.vue';
 const userStore = useUserStore();
 const searchInput = ref<any>(null);
 const userInitial = computed(() => userStore.userData?.name?.[0]?.toUpperCase() || 'А');
+
+// Часы для индикатора 2FA: тикают, только пока токен повышен
+const now = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | undefined;
+watch(() => userStore.elevatedUntil, (until) => {
+	clearInterval(clock);
+	now.value = Date.now();
+	if(until) clock = setInterval(() => now.value = Date.now(), 1000);
+}, { immediate: true });
+onBeforeUnmount(() => clearInterval(clock));
+/** Сколько секунд осталось повышения, 0 - не повышен */
+const elevatedLeft = computed(() => Math.max(0, Math.ceil(((userStore.elevatedUntil ?? 0) - now.value) / 1000)));
 
 onMounted(() => {
 	enableAutofocus();
@@ -101,6 +118,27 @@ function enableAutofocus() {
 		.logo {
 			color: inherit;
 			text-decoration: none;
+		}
+
+		.user-box {
+			.user-mfa {
+				display: flex;
+				align-items: center;
+				gap: .3em;
+				padding: .2em .6em;
+				border-radius: 999px;
+				background: #fdf3d7;
+				color: #8a6100;
+				font-size: .8rem;
+				font-weight: 700;
+				font-variant-numeric: tabular-nums;
+			}
+
+			.user-avatar {
+				&.elevated {
+					box-shadow: 0 0 0 2px #f6f7fb, 0 0 0 4px #e0a800;
+				}
+			}
 		}
 	}
 

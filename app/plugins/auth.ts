@@ -38,6 +38,8 @@ export type InstanceOptions = {
 	 * Без хука ошибка просто уходит вызывающему.
 	 */
 	onMfaRequired?: () => Promise<boolean>;
+	/** Токены в localStorage сменились (вход, refresh, повышение): localStorage не реактивен, UI перечитывает их здесь */
+	onTokensChange?: () => void;
 };
 
 /*
@@ -76,6 +78,7 @@ function createAuthInstance(options: InstanceOptions) {
 		localStorage.setItem('refresh', result.refreshToken);
 		localStorage.setItem('expiresAt', String(Date.now() + result.expiresIn * 1000));
 		localStorage.setItem('user', JSON.stringify(result.userData));
+		options.onTokensChange?.();
 	}
 
 	/** Выход. (Чистка localStorage) */
@@ -176,6 +179,7 @@ function createAuthInstance(options: InstanceOptions) {
 		const body = await fetch<ResponseDTO<{ accessToken: string; expiresIn: number }>>('/security/mfa/elevate', { method: 'POST', body: { code } });
 		localStorage.setItem('token', body.content.accessToken);
 		localStorage.setItem('expiresAt', String(Date.now() + body.content.expiresIn * 1000));
+		options.onTokensChange?.();
 	}
 
 	/** Свои способы 2FA */
@@ -215,6 +219,17 @@ function createAuthInstance(options: InstanceOptions) {
 				return null;
 			}
 		},
+		/** До какого времени (мс) access повышен через 2FA (amr содержит otp), иначе null */
+		get elevatedUntil() {
+			try {
+				const payload = localStorage.getItem('token')?.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+				const amr: string[] = payload ? JSON.parse(atob(payload)).amr ?? [] : [];
+				return amr.includes('otp') ? Number(localStorage.getItem('expiresAt')) : null;
+			}
+			catch {
+				return null;
+			}
+		},
 		/** Вошёл ли пользователь: есть refresh, которым можно продлить access */
 		get isAuthenticated() {
 			return Boolean(localStorage.getItem('refresh'));
@@ -235,6 +250,12 @@ export default defineNuxtPlugin(() => {
 		},
 		// Модалка ввода кода сама вызывает elevate; $modal к этому моменту уже подключён
 		onMfaRequired: async () => await useNuxtApp().$modal.show('MfaCode', { title: 'Подтверждение действия', nonCloseable: true }) === true,
+		onTokensChange: () => useUserStore().loadFromStorage(),
+	});
+
+	// Другая вкладка вошла, вышла или повысила токен - localStorage общий, перечитываем
+	window.addEventListener('storage', (e) => {
+		if(['token', 'refresh', 'user'].includes(e.key ?? '')) useUserStore().loadFromStorage();
 	});
 
 	return {
