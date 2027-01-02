@@ -73,11 +73,12 @@ function createAuthInstance(options: InstanceOptions) {
 	let refreshing: Promise<void> | null = null;
 	let elevating: Promise<boolean> | null = null;
 
-	function saveTokens(result: TokenDTO) {
+	/** Сохранить токены. Повышение через 2FA приносит только access и срок: refresh и профиль остаются прежними */
+	function saveTokens(result: Pick<TokenDTO, 'accessToken' | 'expiresIn'> & Partial<TokenDTO>) {
 		localStorage.setItem('token', result.accessToken);
-		localStorage.setItem('refresh', result.refreshToken);
 		localStorage.setItem('expiresAt', String(Date.now() + result.expiresIn * 1000));
-		localStorage.setItem('user', JSON.stringify(result.userData));
+		if(result.refreshToken) localStorage.setItem('refresh', result.refreshToken);
+		if(result.userData) localStorage.setItem('user', JSON.stringify(result.userData));
 		options.onTokensChange?.();
 	}
 
@@ -177,9 +178,7 @@ function createAuthInstance(options: InstanceOptions) {
 	/** Повышение через 2FA: короткоживущий access подменяет текущий, refresh остаётся прежним */
 	async function elevate(code: string) {
 		const body = await fetch<ResponseDTO<{ accessToken: string; expiresIn: number }>>('/security/mfa/elevate', { method: 'POST', body: { code } });
-		localStorage.setItem('token', body.content.accessToken);
-		localStorage.setItem('expiresAt', String(Date.now() + body.content.expiresIn * 1000));
-		options.onTokensChange?.();
+		saveTokens(body.content);
 	}
 
 	/** Свои способы 2FA */
