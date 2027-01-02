@@ -31,10 +31,41 @@
 				</div>
 			</BaseIsland>
 
-			<BaseTabs v-model="tab" :items="tabs"/>
+			<!-- Участники: черновик состава, как у прав - добавленные и убранные видны в таблице, сохраняются одним PUT -->
+			<BaseIsland :title="`Участники (${group.membersCount})`" prependIcon="mdi-account-multiple">
+				<div class="agc-add">
+					<BaseUserPicker v-model="newMemberId" label="Добавить пользователя" :excludeIds="memberRows.map(member => member.id)" @select="addMember"/>
+				</div>
+
+				<BaseTable :columns="memberColumns" :rows="memberRows" :loading="isMembersLoading" :rowStyle="row => memberStyles[memberState(row.id as number)]">
+					<template #cell.name="{ row }">
+						<div class="agc-perm-name">
+							{{ row.name }}
+							<span v-if="memberState(row.id as number) === 'added'" class="agc-mark added">будет добавлен</span>
+							<span v-if="memberState(row.id as number) === 'removed'" class="agc-mark removed">будет убран</span>
+						</div>
+						<div class="agc-sub">{{ row.username }}</div>
+					</template>
+					<template #cell.isActive="{ value }">
+						<span :class="['agc-status', { blocked: !value }]">{{ value ? 'Активен' : 'Заблокирован' }}</span>
+					</template>
+					<template #cell.actions="{ row }">
+						<BaseButton v-if="memberState(row.id as number) === 'removed'" variant="secondary" prependIcon="mdi-undo" title="Оставить в группе" @click="removedIds.delete(row.id as number)"/>
+						<BaseButton v-else variant="secondary" color="#d32f2f" prependIcon="mdi-account-remove" title="Убрать из группы" @click="removeMember(row as AccessUser)"/>
+					</template>
+				</BaseTable>
+
+				<div class="agc-matrix-footer">
+					<span class="agc-sub">{{ membersChangedCount ? `Изменено участников: ${membersChangedCount}` : 'Изменений нет' }}</span>
+					<div class="agc-matrix-actions">
+						<BaseButton variant="secondary" prependIcon="mdi-undo" :disabled="!membersChangedCount" @click="resetMembers">Сбросить</BaseButton>
+						<BaseButton prependIcon="mdi-content-save" :disabled="!membersChangedCount || isSaving" @click="saveMembers">Сохранить состав</BaseButton>
+					</div>
+				</div>
+			</BaseIsland>
 
 			<!-- Права: весь справочник строками, у группы выбран уровень и модификаторы -->
-			<BaseIsland v-if="tab === 'permissions'" title="Права группы" prependIcon="mdi-shield-key">
+			<BaseIsland title="Права группы" prependIcon="mdi-shield-key">
 				<div class="agc-hint">
 					Уровни включают друг друга: «Запись» даёт и чтение, «Удаление» - всё.
 					Модификаторы - отдельные исключения внутри права, доступны когда право выдано.
@@ -89,39 +120,6 @@
 					</div>
 				</div>
 			</BaseIsland>
-
-			<!-- Участники: черновик состава, как у прав - добавленные и убранные видны в таблице, сохраняются одним PUT -->
-			<BaseIsland v-else title="Участники" prependIcon="mdi-account-multiple">
-				<div class="agc-add">
-					<BaseUserPicker v-model="newMemberId" label="Добавить пользователя" :excludeIds="memberRows.map(member => member.id)" @select="addMember"/>
-				</div>
-
-				<BaseTable :columns="memberColumns" :rows="memberRows" :loading="isMembersLoading" :rowStyle="row => memberStyles[memberState(row.id as number)]">
-					<template #cell.name="{ row }">
-						<div class="agc-perm-name">
-							{{ row.name }}
-							<span v-if="memberState(row.id as number) === 'added'" class="agc-mark added">будет добавлен</span>
-							<span v-if="memberState(row.id as number) === 'removed'" class="agc-mark removed">будет убран</span>
-						</div>
-						<div class="agc-sub">{{ row.username }}</div>
-					</template>
-					<template #cell.isActive="{ value }">
-						<span :class="['agc-status', { blocked: !value }]">{{ value ? 'Активен' : 'Заблокирован' }}</span>
-					</template>
-					<template #cell.actions="{ row }">
-						<BaseButton v-if="memberState(row.id as number) === 'removed'" variant="secondary" prependIcon="mdi-undo" title="Оставить в группе" @click="removedIds.delete(row.id as number)"/>
-						<BaseButton v-else variant="secondary" color="#d32f2f" prependIcon="mdi-account-remove" title="Убрать из группы" @click="removeMember(row as AccessUser)"/>
-					</template>
-				</BaseTable>
-
-				<div class="agc-matrix-footer">
-					<span class="agc-sub">{{ membersChangedCount ? `Изменено участников: ${membersChangedCount}` : 'Изменений нет' }}</span>
-					<div class="agc-matrix-actions">
-						<BaseButton variant="secondary" prependIcon="mdi-undo" :disabled="!membersChangedCount" @click="resetMembers">Сбросить</BaseButton>
-						<BaseButton prependIcon="mdi-content-save" :disabled="!membersChangedCount || isSaving" @click="saveMembers">Сохранить состав</BaseButton>
-					</div>
-				</div>
-			</BaseIsland>
 		</template>
 	</section>
 </template>
@@ -134,7 +132,6 @@ import BaseCheckbox from '~/components/common/base/BaseCheckbox.vue';
 import BaseIcon from '~/components/common/base/BaseIcon.vue';
 import BaseIsland from '~/components/common/base/BaseIsland.vue';
 import BaseTable from '~/components/common/base/BaseTable.vue';
-import BaseTabs from '~/components/common/base/BaseTabs.vue';
 import { LEVEL_LABELS, PermissionLevel, useAccessStore, type AccessUser, type GroupDetails, type GroupPermission } from '~/stores/AccessStore';
 
 definePageMeta({
@@ -148,11 +145,6 @@ const groupId = Number(route.params.id);
 
 const group = ref<GroupDetails | null>(null);
 const message = ref<{ type: 'success' | 'error'; text: string } | null>(null);
-const tab = ref<'permissions' | 'members'>('permissions');
-const tabs = computed(() => [
-	{ key: 'permissions', caption: 'Права', icon: 'mdi-shield-key' },
-	{ key: 'members', caption: `Участники (${group.value?.membersCount ?? 0})`, icon: 'mdi-account-multiple' },
-]);
 
 const levelOptions = [
 	{ level: 0, label: 'Нет' },
