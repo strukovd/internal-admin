@@ -24,13 +24,8 @@ const props = defineProps({
 	background-color:#ffffff;
 	border:1px solid #e5e5e5;
 	padding:1.6em;
-	margin-top:1em;
 	border-radius:12px;
 	overflow: visible;
-	
-	&:not(:last-child) {
-		margin-bottom: 1.6em;
-	}
 
 	.bi-title {
 		color: #172b4d;
