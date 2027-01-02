@@ -34,7 +34,10 @@
 					<h2 class="stp-caption">Двухфакторная защита (2FA)</h2>
 					<div class="stp-hint">Код спрашивается перед опасными действиями: смена чужого пароля, блокировка, права групп и т.п.</div>
 				</div>
-				<BaseButton variant="secondary" prependIcon="mdi-plus" @click="addMethod">Привязать способ</BaseButton>
+				<div class="stp-actions">
+					<BaseButton v-if="methods.length" variant="secondary" prependIcon="mdi-shield-check" @click="elevate">Подтвердить сейчас</BaseButton>
+					<BaseButton variant="secondary" prependIcon="mdi-plus" @click="addMethod">Привязать способ</BaseButton>
+				</div>
 			</div>
 
 			<div v-if="methodsLoading" class="stp-hint">Загрузка...</div>
@@ -92,6 +95,13 @@ async function fetchMethods() {
 async function openPassword() {
 	if(await $modal.show('PasswordChange', { title: 'Смена пароля', nonCloseable: true }) !== true) return;
 	message.value = { type: 'success', text: 'Пароль изменён. На других устройствах нужно войти заново' };
+}
+
+/** Повышение заранее, без опасного действия: дальше действия пройдут без кода, пока не истечёт срок */
+async function elevate() {
+	if(await $modal.show('MfaCode', { title: 'Подтверждение 2FA', nonCloseable: true }) !== true) return;
+	const until = new Date(userStore.elevatedUntil!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+	message.value = { type: 'success', text: `2FA подтверждена: опасные действия без кода до ${until}` };
 }
 
 async function addMethod() {
@@ -196,6 +206,11 @@ async function removeMethod(method: MfaMethod) {
 
 			.stp-caption {
 				margin-bottom: .2em;
+			}
+
+			.stp-actions {
+				display: flex;
+				gap: .7em;
 			}
 		}
 

@@ -1,6 +1,6 @@
 <template>
 	<form class="mfa-code-modal" @submit.prevent="submit">
-		<div class="mcm-hint">Действие требует подтверждения вторым фактором (2FA). Введите код</div>
+		<div class="mcm-hint">Опасные действия требуют подтверждения вторым фактором (2FA). Введите код</div>
 		<div v-if="error" class="mcm-error">{{ error }}</div>
 
 		<BaseTextBox v-model="code" label="Код" :error="codeError" :disabled="blocked" autofocus autocomplete="one-time-code"/>
@@ -18,8 +18,8 @@ import BaseTextBox from '~/components/common/base/BaseTextBox.vue';
 import { AuthError } from '~/plugins/auth';
 
 /**
- * Ввод кода 2FA, когда методу нужен повышенный токен. Открывает её $auth (onMfaRequired), не страницы:
- * после повышения $auth сам повторит исходный запрос. Закрывается с true, если токен повышен
+ * Ввод кода 2FA: повышает токен через $auth.elevate. Обычно открывает её $auth (onMfaRequired), когда методу нужен
+ * повышенный токен, - после повышения он сам повторит запрос. Можно открыть и заранее (настройки). Закрывается с true, если токен повышен
  */
 const { $auth } = useNuxtApp();
 const code = ref('');
